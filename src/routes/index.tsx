@@ -14,10 +14,14 @@ export const Route = createFileRoute("/")({
   // render) from what the person actually has to wait through.
   loader: async () => {
     try {
-      const [newest, trending, featured] = await Promise.all([
-        fetchMovies({ onlyPublished: true, limitCount: 12 }),
-        fetchMovies({ onlyPublished: true, trendingOnly: true, limitCount: 12 }),
-        fetchMovies({ onlyPublished: true, featured: true }),
+      const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 4000));
+      const [newest, trending, featured] = await Promise.race([
+        Promise.all([
+          fetchMovies({ onlyPublished: true, limitCount: 12 }),
+          fetchMovies({ onlyPublished: true, trendingOnly: true, limitCount: 12 }),
+          fetchMovies({ onlyPublished: true, featured: true }),
+        ]),
+        timeout,
       ]);
       return { newest, trending, featured };
     } catch {
