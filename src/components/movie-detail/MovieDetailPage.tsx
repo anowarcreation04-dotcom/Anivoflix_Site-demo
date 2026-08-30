@@ -26,7 +26,8 @@ import { cn } from "@/lib/utils";
 
 export const movieLoader = async ({ params }: { params: { id: string } }) => {
   try {
-    const movie = await fetchMovie(params.id);
+    const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 4000));
+    const movie = await Promise.race([fetchMovie(params.id), timeout]);
     return { movie };
   } catch {
     return { movie: null };
