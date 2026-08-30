@@ -73,7 +73,7 @@ function Home_() {
   const { data: newest = [], isLoading: newestLoading } = useQuery({
     queryKey: ["home", "new-release", showAllNew ? "all" : "initial"],
     queryFn: () => fetchMovies({ onlyPublished: true, limitCount: showAllNew ? 60 : 12 }),
-    initialData: !showAllNew ? loaderData?.newest : undefined,
+    initialData: !showAllNew && loaderData?.newest?.length ? loaderData.newest : undefined,
     staleTime: 30_000,
     refetchOnWindowFocus: false,
     gcTime: 600_000,
@@ -82,7 +82,7 @@ function Home_() {
   const { data: featured = [], isLoading: featuredLoading } = useQuery({
     queryKey: ["home", "featured-slider"],
     queryFn: () => fetchMovies({ onlyPublished: true, featured: true }),
-    initialData: loaderData?.featured || [],
+    initialData: loaderData?.featured?.length ? loaderData.featured : undefined,
     staleTime: 10_000,
     refetchInterval: 60_000,
     refetchOnWindowFocus: false,
@@ -92,7 +92,7 @@ function Home_() {
   const { data: trending = [], isLoading: trendingLoading } = useQuery({
     queryKey: ["home", "trending"],
     queryFn: () => fetchMovies({ onlyPublished: true, trendingOnly: true, limitCount: 12 }),
-    initialData: loaderData?.trending,
+    initialData: loaderData?.trending?.length ? loaderData.trending : undefined,
     staleTime: 30_000,
     refetchOnWindowFocus: false,
     gcTime: 600_000,
