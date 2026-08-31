@@ -83,6 +83,11 @@ export const LANGUAGES = [
 ] as const;
 
 // Helper to convert Firestore dates
+const episodeSortKey = (value: unknown) => {
+  const match = String(value ?? "").match(/\d+/);
+  return match ? Number(match[0]) : 0;
+};
+
 const mapMovie = (doc: any): Movie => {
   const data = doc.data();
   if (!data) {
@@ -308,17 +313,9 @@ export function subscribeToMovie(id: string, onUpdate: (movie: any) => void): Un
 
     const movieData = mapMovie(movieDoc);
 
-    // Parallel fetch sub-collections (we don't subscribe to these to save connections, but refetch on main doc change)
-    const [serversSnapshot, seasonsSnapshot] = await Promise.all([
-      getDocs(collection(db, `movies/${id}/servers`)),
-      getDocs(query(collection(db, `movies/${id}/seasons`)))
-    ]);
-
-    const movie_servers = serversSnapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-
-    const seasons = (await Promise.all(seasonsSnapshot.docs.map(async (sDoc) => {
-      const episodesSnapshot = await getDocs(query(collection(db, `movies/${id}/seasons/${sDoc.id}/episodes`)));
-      const episodes = episodesSnapshot.docs.map(eDoc => ({ id: eDoc.id, ...eDoc.data() }));
+      const episodes = episodesSnapshot.docs
+        .map(eDoc => ({ id: eDoc.id, ...eDoc.data() }))
+        .sort((a: any, b: any) => episodeSortKey(a.episode_number) - episodeSortKey(b.episode_number));
       // Only expose seasons that contain at least one usable play or download link.
       const hasUsableEpisode = episodes.some((episode: any) =>
         Boolean(episode.url || episode.video_url || episode.download_url || episode.download)
@@ -364,7 +361,9 @@ export async function fetchMovie(id: string) {
 
     const seasons = (await Promise.all(seasonsSnapshot.docs.map(async (sDoc) => {
       const episodesSnapshot = await getDocs(query(collection(db, `movies/${id}/seasons/${sDoc.id}/episodes`)));
-      const episodes = episodesSnapshot.docs.map(eDoc => ({ id: eDoc.id, ...eDoc.data() }));
+      const episodes = episodesSnapshot.docs
+        .map(eDoc => ({ id: eDoc.id, ...eDoc.data() }))
+        .sort((a: any, b: any) => episodeSortKey(a.episode_number) - episodeSortKey(b.episode_number));
       // Only expose seasons that contain at least one usable play or download link.
       const hasUsableEpisode = episodes.some((episode: any) =>
         Boolean(episode.url || episode.video_url || episode.download_url || episode.download)
