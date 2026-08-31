@@ -300,7 +300,7 @@ export function AdminContent() {
       }
 
       // Season/Episode management. Movies never use this system.
-      const episodeTypes = ["Series", "Mini Drama", "Anime", "Serial"];
+      const episodeTypes = ["Series", "Mini Drama", "Anime", "Serial", "TV Show"];
       if (episodeTypes.includes(movieData.type) && (subcollectionsLoaded || !d.id)) {
         const seasonsRef = collection(db, `movies/${movieId}/seasons`);
         const draftSeasons = seasonsData.length > 0
@@ -968,7 +968,7 @@ export function AdminContent() {
               </div>
             </div>
 
-            {(["Series", "Mini Drama", "Anime", "Serial"].includes(movieDialog.draft.type)) && (
+            {(["Series", "Mini Drama", "Anime", "Serial", "TV Show"].includes(movieDialog.draft.type)) && (
               <div className="space-y-4 pt-4 border-t border-white/10">
                 <div className="flex items-center justify-between gap-3">
                   <div>
