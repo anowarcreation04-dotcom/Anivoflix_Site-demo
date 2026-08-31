@@ -313,6 +313,16 @@ export function subscribeToMovie(id: string, onUpdate: (movie: any) => void): Un
 
     const movieData = mapMovie(movieDoc);
 
+    // Parallel fetch sub-collections (we don't subscribe to these to save connections, but refetch on main doc change)
+    const [serversSnapshot, seasonsSnapshot] = await Promise.all([
+      getDocs(collection(db, `movies/${id}/servers`)),
+      getDocs(query(collection(db, `movies/${id}/seasons`)))
+    ]);
+
+    const movie_servers = serversSnapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+
+    const seasons = (await Promise.all(seasonsSnapshot.docs.map(async (sDoc) => {
+      const episodesSnapshot = await getDocs(query(collection(db, `movies/${id}/seasons/${sDoc.id}/episodes`)));
       const episodes = episodesSnapshot.docs
         .map(eDoc => ({ id: eDoc.id, ...eDoc.data() }))
         .sort((a: any, b: any) => episodeSortKey(a.episode_number) - episodeSortKey(b.episode_number));
