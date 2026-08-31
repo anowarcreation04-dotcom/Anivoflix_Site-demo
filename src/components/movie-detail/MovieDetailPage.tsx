@@ -192,7 +192,7 @@ export function MoviePage() {
     gcTime: 1_200_000,
     refetchOnWindowFocus: false,
   });
-  const isEpisodeContent = ["Series", "Mini Drama", "Anime", "Serial"].includes(movie?.type);
+  const isEpisodeContent = ["Series", "Mini Drama", "Anime", "Serial", "TV Show"].includes(movie?.type);
   // Hide empty seasons from visitors. A season is visible only when it has at least
   // one episode with a playable or downloadable link.
   const seasons = (((movie as any)?.seasons || []) as any[])
