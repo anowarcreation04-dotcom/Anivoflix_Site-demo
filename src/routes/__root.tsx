@@ -162,6 +162,20 @@ function RootComponent() {
   const { pathname } = useRouterState({ select: (s) => s.location });
   const isAdminPage = pathname.startsWith("/adminpanell") || pathname.startsWith("/admin");
   
+  // Chatway live chat widget — public pages only, never on admin panel.
+  useEffect(() => {
+    if (typeof window === "undefined" || isAdminPage) return;
+    if (document.getElementById("chatway")) return;
+    const script = document.createElement("script");
+    script.id = "chatway";
+    script.async = true;
+    script.src = "https://cdn.chatway.app/widget.js?id=nIpAEidMFTiB";
+    document.body.appendChild(script);
+    return () => {
+      document.getElementById("chatway")?.remove();
+    };
+  }, [isAdminPage]);
+
   // Public pages use exactly two Popunder placements. The old global OneClick
   // injection is intentionally removed so it cannot compete with or duplicate
   // the Popunder tags on the player/detail pages.
