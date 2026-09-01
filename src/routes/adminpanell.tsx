@@ -1083,86 +1083,26 @@ export function AdminContent() {
                         <p className="text-[10px] text-white/45 uppercase font-bold tracking-widest">
                           {current.title || "Season"} — Episodes
                         </p>
-                        <div className="flex items-center gap-2">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="h-7 border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/10 text-[10px]"
-                            onClick={() => {
-                              const nextNumber = currentEpisodes.reduce((max: number, ep: any, index: number) =>
-                                Math.max(max, getEpisodeEndNumber(ep?.episode_number, index + 1)), 0) + 1;
-                              updateCurrentSeason([
-                                ...currentEpisodes,
-                                { episode_number: String(nextNumber), title: `Episode ${nextNumber}`, telegram_url: "", is_telegram_only: true }
-                              ]);
-                            }}
-                          >
-                            <Plus size={14} className="mr-1" /> Add TG EP
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="h-7 border-purple-500/30 text-purple-400 hover:bg-purple-500/10 text-[10px]"
-                            onClick={() => {
-                              const nextNumber = currentEpisodes.reduce((max: number, ep: any, index: number) =>
-                                Math.max(max, getEpisodeEndNumber(ep?.episode_number, index + 1)), 0) + 1;
-                              updateCurrentSeason([
-                                ...currentEpisodes,
-                                { episode_number: String(nextNumber), title: `Episode ${nextNumber}`, url: "", download_url: "", telegram_url: "" }
-                              ]);
-                            }}
-                          >
-                            <Plus size={14} className="mr-1" /> Add Episode
-                          </Button>
-                        </div>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-7 border-purple-500/30 text-purple-400 hover:bg-purple-500/10 text-[10px]"
+                          onClick={() => {
+                            const nextNumber = currentEpisodes.reduce((max: number, ep: any, index: number) =>
+                              Math.max(max, getEpisodeEndNumber(ep?.episode_number, index + 1)), 0) + 1;
+                            updateCurrentSeason([
+                              ...currentEpisodes,
+                              { episode_number: String(nextNumber), title: `Episode ${nextNumber}`, url: "", download_url: "", telegram_url: "" }
+                            ]);
+                          }}
+                        >
+                          <Plus size={14} className="mr-1" /> Add Episode
+                        </Button>
                       </div>
 
-                      {currentEpisodes.map((ep: any) => {
-                        const idx = currentEpisodes.indexOf(ep);
-                        if (ep.is_telegram_only) {
-                          return (
-                            <div key={ep.id || `tg-${idx}`} className="p-3 bg-white/5 rounded-xl border border-white/5 space-y-2 relative">
-                              <div className="grid grid-cols-1 md:grid-cols-3 gap-2 pr-8">
-                                <div className="space-y-1">
-                                  <Label className="text-[10px] text-white/40 uppercase font-bold">Episode</Label>
-                                  <Input
-                                    value={ep.episode_number ?? String(idx + 1)}
-                                    onChange={e => {
-                                      const next = [...currentEpisodes];
-                                      next[idx] = { ...next[idx], episode_number: e.target.value };
-                                      updateCurrentSeason(next);
-                                    }}
-                                    className="bg-white/5 border-white/10 h-8 text-xs px-2"
-                                  />
-                                </div>
-                                <div className="space-y-1 md:col-span-2">
-                                  <Label className="text-[10px] text-white/40 uppercase font-bold">Telegram Link</Label>
-                                  <Input
-                                    value={ep.telegram_url || ""}
-                                    onChange={e => {
-                                      const next = [...currentEpisodes];
-                                      next[idx] = { ...next[idx], telegram_url: e.target.value };
-                                      updateCurrentSeason(next);
-                                    }}
-                                    placeholder="Telegram link"
-                                    className="bg-white/5 border-white/10 h-8 text-xs px-2"
-                                  />
-                                </div>
-                              </div>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="absolute top-2 right-2 h-6 w-6 text-red-500 hover:bg-red-500/10"
-                                onClick={() => updateCurrentSeason(currentEpisodes.filter((_: any, i: number) => i !== idx))}
-                              >
-                                <Trash2 size={12} />
-                              </Button>
-                            </div>
-                          );
-                        }
-                        return (
+                      {currentEpisodes.map((ep: any, idx: number) => (
                         <div key={ep.id || idx} className="p-3 bg-white/5 rounded-xl border border-white/5 space-y-2 relative">
-                          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2 pr-8">
+                          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-2 pr-8">
                             <div className="space-y-1">
                               <Label className="text-[10px] text-white/40 uppercase font-bold">Episode</Label>
                               <Input
@@ -1213,22 +1153,20 @@ export function AdminContent() {
                                 className="bg-white/5 border-white/10 h-8 text-xs px-2"
                               />
                             </div>
-                          </div>
-                          {Boolean(ep.telegram_url || ep.telegram_player_url || ep.telegram_download_url) && (
-                            <div className="space-y-1 pt-1">
-                              <Label className="text-[10px] text-cyan-300/70 uppercase font-bold">Telegram Link (legacy — added before Add TG EP existed)</Label>
+                            <div className="space-y-1 lg:col-span-2">
+                              <Label className="text-[10px] text-white/40 uppercase font-bold">Telegram Link</Label>
                               <Input
                                 value={ep.telegram_url || ep.telegram_player_url || ep.telegram_download_url || ""}
                                 onChange={e => {
                                   const next = [...currentEpisodes];
-                                  next[idx] = { ...next[idx], telegram_url: e.target.value, telegram_player_url: "", telegram_download_url: "" };
+                                  next[idx] = { ...next[idx], telegram_url: e.target.value };
                                   updateCurrentSeason(next);
                                 }}
                                 placeholder="Telegram link"
-                                className="bg-white/5 border-cyan-500/20 h-8 text-xs px-2"
+                                className="bg-white/5 border-white/10 h-8 text-xs px-2"
                               />
                             </div>
-                          )}
+                          </div>
                           <Button
                             variant="ghost"
                             size="icon"
@@ -1238,8 +1176,7 @@ export function AdminContent() {
                             <Trash2 size={12} />
                           </Button>
                         </div>
-                        );
-                      })}
+                      ))}
                       {currentEpisodes.length === 0 && (
                         <p className="text-center py-4 text-white/20 text-[11px] italic border border-dashed border-white/5 rounded-xl">
                           No episodes added to this season yet.
