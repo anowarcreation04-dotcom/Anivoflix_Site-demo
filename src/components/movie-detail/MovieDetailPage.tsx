@@ -216,11 +216,10 @@ export function MoviePage() {
     const match = String(value ?? "").match(/\d+/);
     return match ? Number(match[0]) || fallback : fallback;
   };
-  const allEpisodesSorted = ((selectedSeason?.episodes || []) as any[])
+  const episodeList = ((selectedSeason?.episodes || []) as any[])
     .slice()
     .sort((a: any, b: any) => episodeStartNumber(a.episode_number, 0) - episodeStartNumber(b.episode_number, 0));
-  const episodeList = allEpisodesSorted.filter((ep: any) => !ep.is_telegram_only);
-  const telegramEpisodeList = allEpisodesSorted.filter((ep: any) =>
+  const telegramEpisodeList = episodeList.filter((ep: any) =>
     Boolean(ep.telegram_url || ep.telegram_player_url || ep.telegram_download_url)
   );
   const hasTelegramEpisodeLink = telegramEpisodeList.length > 0;
@@ -599,7 +598,7 @@ export function MoviePage() {
             <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-2">
               {(serverChoice === "telegram" ? telegramEpisodeList : episodeList).map((ep: any, idx: number) => {
                 const label = String(ep.episode_number ?? idx + 1);
-                const active = idx === selectedEpisode;
+                const active = episodeList.findIndex((item: any) => item.id === ep.id) === selectedEpisode;
                 return (
                   <button
                     key={ep.id || idx}
