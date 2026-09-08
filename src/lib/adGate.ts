@@ -1,21 +1,21 @@
-export const FIRST_POPUNDER_AD_SNIPPET =
-  "<script>(function(s){s.dataset.zone='11463586',s.src='https://zovidree.com/tag.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>";
+export const POPUNDER_AD_SNIPPET =
+  '<script src="https://pl28801838.profitableratecpmnetwork.com/0b/99/08/0b9908b59a350225fca21e5960cf3409.js"></script>';
 
-export const SECOND_POPUNDER_AD_SNIPPET =
-  '<script src="https://pl28801838.effectivecpmnetwork.com/0b/99/08/0b9908b59a350225fca21e5960cf3409.js"></script>';
+export const DEFAULT_DIRECT_LINK_PLAYER = "https://omg10.com/4/9952290";
+export const DEFAULT_DIRECT_LINK_DOWNLOAD_TELEGRAM =
+  "https://www.profitableratecpmnetwork.com/apwc0p5hb?key=b6f67e83f420f8866a0416190f5239fd";
 
 /**
- * Loads exactly the two configured Popunder placements on public pages.
+ * Loads the single configured Popunder placement on public pages.
  *
  * Ad scripts are appended as real script elements. Putting scripts inside
  * innerHTML does not execute them in browsers, which was the main reason the
- * previous two-popunder implementation could silently do nothing.
+ * previous popunder implementation could silently do nothing.
  */
 export async function injectGlobalPopunderAds(): Promise<() => void> {
   if (typeof document === "undefined") return () => {};
 
-  // Prevent duplicate injection while allowing both configured placements
-  // to be loaded exactly once on the public app.
+  // Prevent duplicate injection across route changes on the public app.
   if (document.querySelector('[data-anivoflix-popunder-loader="true"]')) {
     return () => {};
   }
@@ -24,68 +24,128 @@ export async function injectGlobalPopunderAds(): Promise<() => void> {
   marker.dataset.anivoflixPopunderLoader = "true";
   document.head.appendChild(marker);
 
-  const configs = [
-    { key: "popunder", fallback: FIRST_POPUNDER_AD_SNIPPET },
-    { key: "popunder_2", fallback: SECOND_POPUNDER_AD_SNIPPET },
-  ];
-
-  const codes: string[] = [];
+  let code = POPUNDER_AD_SNIPPET;
 
   try {
     const { doc, getDoc } = await import("firebase/firestore");
     const { db } = await import("@/lib/firebase");
 
-    const snapshots = await Promise.all(
-      configs.map(({ key }) => getDoc(doc(db, "ads_settings", key))),
-    );
+    const snap = await getDoc(doc(db, "ads_settings", "popunder"));
+    const data = snap.exists() ? snap.data() : null;
+    const configured =
+      data &&
+      data.is_enabled !== false &&
+      typeof data.code === "string" &&
+      data.code.trim();
 
-    snapshots.forEach((snap, index) => {
-      const fallback = configs[index].fallback;
-      const data = snap.exists() ? snap.data() : null;
-      const configured =
-        data &&
-        data.is_enabled !== false &&
-        typeof data.code === "string" &&
-        data.code.trim();
-
-      // If an admin record is empty/invalid, use the known-good default
-      // instead of silently dropping one of the two placements.
-      codes.push(configured ? data.code.trim() : fallback);
-    });
+    // If the admin record is empty/invalid, fall back to the known-good default.
+    if (configured) code = data.code.trim();
   } catch (error) {
-    console.error("Failed to load Popunder settings; using both defaults:", error);
-    codes.push(FIRST_POPUNDER_AD_SNIPPET, SECOND_POPUNDER_AD_SNIPPET);
+    console.error("Failed to load Popunder settings; using default:", error);
   }
 
   const injected: HTMLElement[] = [];
 
   // Each placement is inserted as a real <script> node. This is important
   // for third-party ad code because script tags inside innerHTML do not run.
-  for (const code of codes) {
-    for (const source of extractScripts(code)) {
-      const script = document.createElement("script");
-      script.dataset.anivoflixPopunderScript = "true";
+  for (const source of extractScripts(code)) {
+    const script = document.createElement("script");
+    script.dataset.anivoflixPopunderScript = "true";
 
-      for (const [name, value] of Object.entries(source.attributes)) {
-        if (name !== "src") script.setAttribute(name, value);
-      }
-
-      if (source.src) {
-        script.src = source.src;
-        script.async = false;
-      } else {
-        script.textContent = source.content;
-      }
-
-      document.body.appendChild(script);
-      injected.push(script);
+    for (const [name, value] of Object.entries(source.attributes)) {
+      if (name !== "src") script.setAttribute(name, value);
     }
+
+    if (source.src) {
+      script.src = source.src;
+      script.async = false;
+    } else {
+      script.textContent = source.content;
+    }
+
+    document.body.appendChild(script);
+    injected.push(script);
   }
 
-  // Do not remove third-party ad scripts during SPA route changes. Many
+  // Do not remove the third-party ad script during SPA route changes. Many
   // popunder providers register listeners/timers on window and removing the
-  // tag immediately can disable the second placement after navigation.
+  // tag immediately can disable the placement after navigation.
   return () => {};
+}
+
+/**
+ * Fetches the two configurable Direct Link ad URLs (Player, and
+ * Download + Telegram) from Firestore, falling back to the known-good
+ * defaults if an admin record is missing/disabled/empty.
+ */
+export async function getDirectLinkUrls(): Promise<{ player: string; downloadTelegram: string }> {
+  const result = {
+    player: DEFAULT_DIRECT_LINK_PLAYER,
+    downloadTelegram: DEFAULT_DIRECT_LINK_DOWNLOAD_TELEGRAM,
+  };
+
+  try {
+    const { doc, getDoc } = await import("firebase/firestore");
+    const { db } = await import("@/lib/firebase");
+
+    const [playerSnap, dtSnap] = await Promise.all([
+      getDoc(doc(db, "ads_settings", "direct_link_player")),
+      getDoc(doc(db, "ads_settings", "direct_link_download_telegram")),
+    ]);
+
+    const playerData = playerSnap.exists() ? playerSnap.data() : null;
+    if (playerData && playerData.is_enabled !== false && typeof playerData.code === "string" && playerData.code.trim()) {
+      result.player = playerData.code.trim();
+    }
+
+    const dtData = dtSnap.exists() ? dtSnap.data() : null;
+    if (dtData && dtData.is_enabled !== false && typeof dtData.code === "string" && dtData.code.trim()) {
+      result.downloadTelegram = dtData.code.trim();
+    }
+  } catch (error) {
+    console.error("Failed to load Direct Link settings; using defaults:", error);
+  }
+
+  return result;
+}
+
+const DIRECT_LINK_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes
+
+/**
+ * Gates a Play/Download/Telegram button click behind a Direct Link ad.
+ *
+ * First click on a given button (or first click after the 5-minute cooldown
+ * expires) navigates the SAME tab to the Direct Link ad instead of running
+ * the real action. Within 5 minutes of that click, further clicks on that
+ * exact button run the real action directly (no ad), matching "click once
+ * for the ad, click again for the destination" per-button behavior.
+ */
+export function runGatedClick(buttonKey: string, directLinkUrl: string, action: () => void): void {
+  if (typeof window === "undefined") {
+    action();
+    return;
+  }
+
+  const storageKey = `anivoflix_adgate_${buttonKey}`;
+
+  try {
+    const stored = window.localStorage.getItem(storageKey);
+    const lastTriggeredAt = stored ? Number(stored) : 0;
+    const withinCooldown = lastTriggeredAt > 0 && Date.now() - lastTriggeredAt < DIRECT_LINK_COOLDOWN_MS;
+
+    if (withinCooldown) {
+      action();
+      return;
+    }
+
+    window.localStorage.setItem(storageKey, String(Date.now()));
+  } catch {
+    // If localStorage is unavailable, fail open and just run the action.
+    action();
+    return;
+  }
+
+  window.location.href = directLinkUrl;
 }
 
 type ScriptSource = {
