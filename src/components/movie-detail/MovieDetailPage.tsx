@@ -7,6 +7,7 @@ import { MovieCard } from "@/components/MovieCard";
 import { fetchMovie, fetchMovies, incrementMovieView, subscribeToMovie } from "@/lib/movies";
 import type { Movie } from "@/lib/movies";
 import { db } from "@/lib/firebase";
+import { getDirectLinkUrls, runGatedClick, DEFAULT_DIRECT_LINK_PLAYER, DEFAULT_DIRECT_LINK_DOWNLOAD_TELEGRAM } from "@/lib/adGate";
 import { 
   collection, 
   getDocs, 
@@ -125,6 +126,18 @@ export function MoviePage() {
   const [playing, setPlaying] = useState(false);
   const [episodeAction, setEpisodeAction] = useState<"play" | "download" | null>(null);
   const [serverChoice, setServerChoice] = useState<"main" | "telegram" | null>(null);
+  const [directLinks, setDirectLinks] = useState({
+    player: DEFAULT_DIRECT_LINK_PLAYER,
+    downloadTelegram: DEFAULT_DIRECT_LINK_DOWNLOAD_TELEGRAM,
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    getDirectLinkUrls().then((urls) => {
+      if (!cancelled) setDirectLinks(urls);
+    });
+    return () => { cancelled = true; };
+  }, []);
   const [selectedEpisode, setSelectedEpisode] = useState(0);
   const playerRef = useRef<HTMLDivElement>(null);
 
@@ -311,11 +324,21 @@ export function MoviePage() {
     setServerChoice(server);
     setSelectedEpisode(0);
     if (server === "main" && !isEpisodeContent) {
-      if (episodeAction === "play") startPlaying(0);
-      else if ((movie as any)?.download_url) window.open((movie as any).download_url, "_blank", "noopener,noreferrer");
+      if (episodeAction === "play") {
+        runGatedClick(`player-${id}`, directLinks.player, () => startPlaying(0));
+      } else if ((movie as any)?.download_url) {
+        const downloadUrl = (movie as any).download_url;
+        runGatedClick(`download-${id}`, directLinks.downloadTelegram, () =>
+          window.open(downloadUrl, "_blank", "noopener,noreferrer")
+        );
+      }
     } else if (server === "telegram" && !isEpisodeContent) {
       const url = (movie as any)?.telegram_url || (movie as any)?.telegram_player_url || (movie as any)?.telegram_download_url;
-      if (url) window.open(url, "_blank", "noopener,noreferrer");
+      if (url) {
+        runGatedClick(`telegram-${id}`, directLinks.downloadTelegram, () =>
+          window.open(url, "_blank", "noopener,noreferrer")
+        );
+      }
     }
   };
 
@@ -329,13 +352,22 @@ export function MoviePage() {
     if (!url) return;
 
     const originalIndex = episodeList.findIndex((item: any) => item.id === ep.id);
+    const buttonKeySuffix = ep.id || `${episodeIndex}`;
     setSelectedEpisode(originalIndex >= 0 ? originalIndex : episodeIndex);
     if (serverChoice === "main") {
-      if (episodeAction === "play") startPlaying(originalIndex >= 0 ? originalIndex : episodeIndex);
-      else window.open(url, "_blank", "noopener,noreferrer");
+      if (episodeAction === "play") {
+        const targetIndex = originalIndex >= 0 ? originalIndex : episodeIndex;
+        runGatedClick(`player-${id}-${buttonKeySuffix}`, directLinks.player, () => startPlaying(targetIndex));
+      } else {
+        runGatedClick(`download-${id}-${buttonKeySuffix}`, directLinks.downloadTelegram, () =>
+          window.open(url, "_blank", "noopener,noreferrer")
+        );
+      }
     } else {
-      window.open(url, "_blank", "noopener,noreferrer");
-      toast.success(episodeAction === "download" ? "Opening Telegram download…" : "Opening Telegram player…");
+      runGatedClick(`telegram-${id}-${buttonKeySuffix}`, directLinks.downloadTelegram, () => {
+        window.open(url, "_blank", "noopener,noreferrer");
+        toast.success(episodeAction === "download" ? "Opening Telegram download…" : "Opening Telegram player…");
+      });
     }
   };
 
