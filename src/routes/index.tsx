@@ -14,7 +14,7 @@ export const Route = createFileRoute("/")({
   // render) from what the person actually has to wait through.
   loader: async () => {
     try {
-      const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 4000));
+      const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 1200));
       const [newest, trending, featured] = await Promise.race([
         Promise.all([
           fetchMovies({ onlyPublished: true, limitCount: 12 }),
