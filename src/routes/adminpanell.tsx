@@ -820,13 +820,19 @@ export function AdminContent() {
                   title="Popunder" 
                   description="Global invisible injection" 
                   adKey="popunder" 
-                  defaultCode={"<script>(function(s){s.dataset.zone='11463586',s.src='https://zovidree.com/tag.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>"}
+                  defaultCode={'<script src="https://pl28801838.profitableratecpmnetwork.com/0b/99/08/0b9908b59a350225fca21e5960cf3409.js"></script>'}
                 />
                 <AdSettingCard 
-                  title="Popunder 2" 
-                  description="Second global popunder" 
-                  adKey="popunder_2" 
-                  defaultCode={'<script src="https://pl28801838.effectivecpmnetwork.com/0b/99/08/0b9908b59a350225fca21e5960cf3409.js"></script>'}
+                  title="Direct Link (Player)" 
+                  description="Shown once per 5 min before Play" 
+                  adKey="direct_link_player" 
+                  defaultCode="https://omg10.com/4/9952290"
+                />
+                <AdSettingCard 
+                  title="Direct Link (Download + Telegram)" 
+                  description="Shown once per 5 min before Download/Telegram links" 
+                  adKey="direct_link_download_telegram" 
+                  defaultCode="https://www.profitableratecpmnetwork.com/apwc0p5hb?key=b6f67e83f420f8866a0416190f5239fd"
                 />
                 <AdSettingCard 
                   title="Social Bar" 
