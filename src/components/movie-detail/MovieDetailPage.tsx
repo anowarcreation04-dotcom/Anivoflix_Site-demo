@@ -27,7 +27,7 @@ import { cn } from "@/lib/utils";
 
 export const movieLoader = async ({ params }: { params: { id: string } }) => {
   try {
-    const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 4000));
+    const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 1200));
     const movie = await Promise.race([fetchMovie(params.id), timeout]);
     return { movie };
   } catch {
@@ -123,9 +123,27 @@ export function MoviePage() {
   const userId = user?.id;
 
 
+  const viewStateKey = `anivoflix_viewstate_${id}`;
+  const readViewState = (): { episodeAction: "play" | "download" | null; serverChoice: "main" | "telegram" | null; selectedEpisode: number } => {
+    if (typeof window === "undefined") return { episodeAction: null, serverChoice: null, selectedEpisode: 0 };
+    try {
+      const raw = window.sessionStorage.getItem(viewStateKey);
+      if (!raw) return { episodeAction: null, serverChoice: null, selectedEpisode: 0 };
+      const parsed = JSON.parse(raw);
+      return {
+        episodeAction: parsed.episodeAction === "play" || parsed.episodeAction === "download" ? parsed.episodeAction : null,
+        serverChoice: parsed.serverChoice === "main" || parsed.serverChoice === "telegram" ? parsed.serverChoice : null,
+        selectedEpisode: typeof parsed.selectedEpisode === "number" ? parsed.selectedEpisode : 0,
+      };
+    } catch {
+      return { episodeAction: null, serverChoice: null, selectedEpisode: 0 };
+    }
+  };
+  const initialViewState = readViewState();
+
   const [playing, setPlaying] = useState(false);
-  const [episodeAction, setEpisodeAction] = useState<"play" | "download" | null>(null);
-  const [serverChoice, setServerChoice] = useState<"main" | "telegram" | null>(null);
+  const [episodeAction, setEpisodeAction] = useState<"play" | "download" | null>(initialViewState.episodeAction);
+  const [serverChoice, setServerChoice] = useState<"main" | "telegram" | null>(initialViewState.serverChoice);
   const [directLinks, setDirectLinks] = useState({
     player: DEFAULT_DIRECT_LINK_PLAYER,
     downloadTelegram: DEFAULT_DIRECT_LINK_DOWNLOAD_TELEGRAM,
@@ -138,7 +156,25 @@ export function MoviePage() {
     });
     return () => { cancelled = true; };
   }, []);
-  const [selectedEpisode, setSelectedEpisode] = useState(0);
+  const [selectedEpisode, setSelectedEpisode] = useState(initialViewState.selectedEpisode);
+
+  // Keep the current episode/server view saved so that returning via the
+  // browser's Back button after a Direct Link ad redirect (a full page
+  // navigation) lands back on the same download/player view instead of
+  // resetting to the top of the page.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      window.sessionStorage.setItem(
+        viewStateKey,
+        JSON.stringify({ episodeAction, serverChoice, selectedEpisode })
+      );
+    } catch {
+      // Ignore storage failures (e.g. private browsing quota) — this is a
+      // convenience restore, not required for the ad gate itself to work.
+    }
+  }, [episodeAction, serverChoice, selectedEpisode, viewStateKey]);
+
   const playerRef = useRef<HTMLDivElement>(null);
 
   // The route loader already fetched this movie on the server (for SEO
