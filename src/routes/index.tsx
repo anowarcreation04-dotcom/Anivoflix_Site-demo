@@ -4,6 +4,8 @@ import { Header } from "@/components/Header";
 import { MovieCard, MovieRow } from "@/components/MovieCard";
 import { HeroSlider } from "@/components/HeroSlider";
 import { fetchMovies } from "@/lib/movies";
+import { doc, getDoc } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 import { useEffect, useRef, useState } from "react";
 
 export const Route = createFileRoute("/")({
@@ -121,6 +123,7 @@ function Home_() {
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col pb-20 md:pb-0">
+      <DownloadTutorialPopup />
       <Header />
 
       {homeLoading ? (
@@ -191,4 +194,87 @@ function Home_() {
 
 function MovieRowCard({ movie }: { movie: any }) {
   return <MovieCard movie={movie} />;
+}
+
+const TUTORIAL_POPUP_STORAGE_KEY = "anivoflix_tutorial_popup_last_shown";
+const TUTORIAL_POPUP_INTERVAL_MS = 5 * 60 * 60 * 1000; // 5 hours
+
+function DownloadTutorialPopup() {
+  const [visible, setVisible] = useState(false);
+  const [tutorialUrl, setTutorialUrl] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const snap = await getDoc(doc(db, "ads_settings", "download_tutorial_link"));
+        if (cancelled || !snap.exists()) return;
+
+        const data = snap.data();
+        const url = typeof data.code === "string" ? data.code.trim() : "";
+        if (!data.is_enabled || !url) return;
+
+        let lastShown = 0;
+        try {
+          lastShown = Number(window.localStorage.getItem(TUTORIAL_POPUP_STORAGE_KEY)) || 0;
+        } catch {
+          // Ignore storage access issues (e.g. private browsing).
+        }
+
+        const dueToShow = Date.now() - lastShown >= TUTORIAL_POPUP_INTERVAL_MS;
+        if (!dueToShow) return;
+
+        setTutorialUrl(url);
+        setVisible(true);
+        try {
+          window.localStorage.setItem(TUTORIAL_POPUP_STORAGE_KEY, String(Date.now()));
+        } catch {
+          // Ignore storage access issues.
+        }
+      } catch (error) {
+        console.error("Failed to load download tutorial popup settings:", error);
+      }
+    })();
+
+    return () => { cancelled = true; };
+  }, []);
+
+  if (!visible) return null;
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 px-4">
+      <div className="relative w-full max-w-xs rounded-2xl border border-purple-500/20 bg-[#0c0a12] p-6 text-center shadow-2xl">
+        <button
+          type="button"
+          onClick={() => setVisible(false)}
+          aria-label="Close"
+          className="absolute top-3 right-3 text-white/40 hover:text-white transition"
+        >
+          ✕
+        </button>
+
+        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-b from-purple-600 to-pink-600">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M8 5v14l11-7L8 5z" fill="white" />
+          </svg>
+        </div>
+
+        <h3 className="text-white font-bold text-base mb-1">How to download and play</h3>
+        <p className="text-purple-300 text-sm mb-1">কিভাবে ডাউনলোড করবেন ও দেখবেন</p>
+        <p className="text-white/40 text-xs mb-5">Quick guide to get started</p>
+
+        <button
+          type="button"
+          onClick={() => {
+            window.open(tutorialUrl, "_blank", "noopener,noreferrer");
+            setVisible(false);
+          }}
+          className="w-full rounded-lg bg-gradient-to-r from-purple-600 to-pink-600 text-white font-bold text-sm py-2.5 hover:opacity-90 transition"
+        >
+          Watch Tutorial
+        </button>
+      </div>
+    </div>
+  );
 }
