@@ -846,6 +846,12 @@ export function AdminContent() {
                   adKey="banner_top" 
                 />
                 <AdSettingCard 
+                  title="Download Tutorial Popup" 
+                  description="Homepage popup link — shown once per 5h" 
+                  adKey="download_tutorial_link" 
+                  defaultCode=""
+                />
+                <AdSettingCard 
                   title="Banner (Bottom)" 
                   description="Visible banner at bottom" 
                   adKey="banner_bottom" 
