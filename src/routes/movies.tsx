@@ -20,9 +20,15 @@ export const Route = createFileRoute("/movies")({
 
 function MoviesPage() {
   const [visibleCount, setVisibleCount] = useState(24);
-  const { data: movies = [], isLoading } = useQuery({
-    queryKey: ["movies", "Movie"],
-    queryFn: () => fetchMovies({ type: "Movie", onlyPublished: true, limitCount: 100 }),
+  const { data: allMovies = [], isLoading } = useQuery({
+    queryKey: ["movies", "all"],
+    queryFn: () => fetchMovies({ onlyPublished: true, limitCount: 200 }),
+  });
+
+  const movies = allMovies.filter((m: any) => {
+    const t = m.type?.toLowerCase() || "";
+    const c = m.category?.toLowerCase() || "";
+    return t.includes("movie") || c.includes("movie") || t === "film" || c === "film";
   });
 
   return (
