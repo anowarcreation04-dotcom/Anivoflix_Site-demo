@@ -228,7 +228,7 @@ export async function fetchMovies(opts?: { genre?: string; featured?: boolean; s
     // when public results are filtered for drafts. This prevents a few draft records
     // near the top from hiding newly published posts from "New Release".
     const initialQueryLimit = opts?.onlyPublished
-      ? Math.min(Math.max(requestedLimit * 4, requestedLimit), 100)
+      ? Math.min(Math.max(requestedLimit * 4, requestedLimit), Math.max(100, requestedLimit))
       : Math.max(requestedLimit, 100);
 
       const buildQuery = (queryLimit: number) => {
