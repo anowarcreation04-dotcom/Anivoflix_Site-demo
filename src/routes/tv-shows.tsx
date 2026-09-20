@@ -19,7 +19,7 @@ function TvShowsPage() {
   const [visibleCount, setVisibleCount] = useState(24);
   const { data: movies = [], isLoading } = useQuery({
     queryKey: ["movies", "TV Show"],
-    queryFn: () => fetchMovies({ type: "TV Show", onlyPublished: true, limitCount: 100 }),
+    queryFn: () => fetchMovies({ type: "TV Show", onlyPublished: true, limitCount: 300 }),
   });
 
   return (

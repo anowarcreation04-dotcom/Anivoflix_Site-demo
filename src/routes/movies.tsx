@@ -21,15 +21,11 @@ export const Route = createFileRoute("/movies")({
 function MoviesPage() {
   const [visibleCount, setVisibleCount] = useState(24);
   const { data: allMovies = [], isLoading } = useQuery({
-    queryKey: ["movies", "all"],
-    queryFn: () => fetchMovies({ onlyPublished: true, limitCount: 200 }),
+    queryKey: ["movies", "Movie"],
+    queryFn: () => fetchMovies({ type: "Movie", onlyPublished: true, limitCount: 300 }),
   });
 
-  const movies = allMovies.filter((m: any) => {
-    const t = m.type?.toLowerCase() || "";
-    const c = m.category?.toLowerCase() || "";
-    return t.includes("movie") || c.includes("movie") || t === "film" || c === "film";
-  });
+  const movies = allMovies;
 
   return (
     <div className="min-h-screen bg-background text-foreground">

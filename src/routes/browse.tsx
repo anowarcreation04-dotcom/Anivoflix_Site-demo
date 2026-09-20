@@ -24,7 +24,7 @@ function Browse() {
   const [visibleCount, setVisibleCount] = useState(24);
   const { data: movies = [], isLoading } = useQuery({
     queryKey: ["movies", "browse", genre],
-    queryFn: () => fetchMovies(genre ? { genre, limitCount: 100 } : { limitCount: 100 }),
+    queryFn: () => fetchMovies(genre ? { genre, limitCount: 300 } : { limitCount: 300 }),
   });
 
   return (

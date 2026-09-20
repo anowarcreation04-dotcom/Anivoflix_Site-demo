@@ -20,15 +20,18 @@ export const Route = createFileRoute("/series")({
 
 function SeriesPage() {
   const [visibleCount, setVisibleCount] = useState(24);
-  const { data: allSeries = [], isLoading } = useQuery({
+  const { data: series = [], isLoading } = useQuery({
     queryKey: ["movies", "all-series"],
-    queryFn: () => fetchMovies({ onlyPublished: true, limitCount: 200 }),
-  });
-
-  const series = allSeries.filter((s: any) => {
-    const t = s.type?.toLowerCase() || "";
-    const c = s.category?.toLowerCase() || "";
-    return t.includes("series") || c.includes("series") || t.includes("tv") || c.includes("tv") || t.includes("drama") || c.includes("drama") || t.includes("anime") || c.includes("anime");
+    queryFn: async () => {
+      // Fetch each series-like type on its own so movies can't crowd them out
+      // of the result window, then merge newest-first.
+      const types = ["Series", "Anime", "TV Show", "Mini Drama"] as const;
+      const lists = await Promise.all(
+        types.map((type) => fetchMovies({ type, onlyPublished: true, limitCount: 300 })),
+      );
+      const time = (m: any) => new Date(m.updated_at || m.created_at).getTime();
+      return lists.flat().sort((a: any, b: any) => time(b) - time(a));
+    },
   });
 
   return (
