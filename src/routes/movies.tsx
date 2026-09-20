@@ -20,15 +20,25 @@ export const Route = createFileRoute("/movies")({
 
 function MoviesPage() {
   const [visibleCount, setVisibleCount] = useState(24);
+  
+  // লিমিট ১০০০ করা হয়েছে যাতে সব মুভি একসাথে লোড হয়
   const { data: allMovies = [], isLoading } = useQuery({
-    queryKey: ["movies", "all"],
-    queryFn: () => fetchMovies({ onlyPublished: true, limitCount: 200 }),
+    queryKey: ["movies", "all-movies-page-v3"],
+    queryFn: () => fetchMovies({ onlyPublished: true, limitCount: 1000 }),
   });
 
+  // নিখুঁত ফিল্টারিং: যেগুলোর টাইপ সিরিজ বা টিভি শো নয়, সেগুলো মুভি হিসেবে গণ্য হবে
   const movies = allMovies.filter((m: any) => {
-    const t = m.type?.toLowerCase() || "";
-    const c = m.category?.toLowerCase() || "";
-    return t.includes("movie") || c.includes("movie") || t === "film" || c === "film";
+    const t = (m.type || "").toLowerCase();
+    const c = (m.category || "").toLowerCase();
+    
+    // যদি স্পষ্ট সিরিজ বা ড্রামা/অ্যানিমে হয়, তবে বাদ যাবে
+    const isSeries = t.includes("series") || c.includes("series") || 
+                     t.includes("tv") || c.includes("tv") || 
+                     t.includes("drama") || c.includes("drama") ||
+                     t.includes("anime") || c.includes("anime");
+
+    return !isSeries;
   });
 
   return (
@@ -38,7 +48,7 @@ function MoviesPage() {
         <h1 className="text-3xl sm:text-5xl font-black tracking-tight">
           <span className="text-transparent bg-clip-text bg-gradient-to-r from-white via-[#FFE7BE] to-[#9333EA]">All Movies</span>
         </h1>
-        <p className="text-white/50 text-xs sm:text-sm mt-1">Browse all uploaded movies.</p>
+        <p className="text-white/50 text-xs sm:text-sm mt-1">Browse all uploaded movies ({movies.length} movies found).</p>
       </div>
 
       <div className="max-w-7xl mx-auto px-3 sm:px-6 pb-10 mt-6">
@@ -57,14 +67,16 @@ function MoviesPage() {
               <MovieCard key={m.id} movie={m} />
             ))}
           </div>
+          
+          {/* মুভির সংখ্যা visibleCount এর বেশি হলেই Show More বাটন দেখাবে */}
           {visibleCount < movies.length && (
             <div className="flex justify-center mt-8">
               <button
                 type="button"
                 onClick={() => setVisibleCount((count) => count + 24)}
-                className="px-7 py-3 rounded-xl bg-white/10 border border-white/15 text-white font-semibold hover:bg-white/15 transition"
+                className="px-7 py-3 rounded-xl bg-white/10 border border-white/15 text-white font-semibold hover:bg-white/15 transition shadow-lg"
               >
-                Show More
+                Show More ({movies.length - visibleCount} more)
               </button>
             </div>
           )}
