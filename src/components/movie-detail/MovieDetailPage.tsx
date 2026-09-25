@@ -280,12 +280,19 @@ export function MoviePage() {
   // episode/server/video link for this post yet, we shouldn't show a Play
   // button that leads nowhere — only Download (if that link exists).
   const hasEpisodeVideo = isEpisodeContent && episodeList.some((ep: any) => !!ep.url);
+  const hasEpisodeDownloadLink = isEpisodeContent && episodeList.some((ep: any) => !!ep.download_url);
   const hasDirectVideo = !isEpisodeContent && (
     Boolean((movie as any)?.video_url) ||
     (Array.isArray((movie as any)?.movie_servers) && (movie as any).movie_servers.some((s: any) => !!s.url))
   );
-  const canPlay = hasEpisodeVideo || hasDirectVideo;
   const canOfferTelegram = isEpisodeContent ? hasTelegramEpisodeLink : hasTelegramMovieLink;
+  // The Play button should appear whenever there's *any* way to play this
+  // title — a direct/episode link, or (for series) a Telegram link acting
+  // as the play destination — not only when the main-server link exists.
+  const canPlay = hasDirectVideo || hasEpisodeVideo || (isEpisodeContent && hasTelegramEpisodeLink);
+  // Same idea for Download: only show the button when a download-capable
+  // link actually exists somewhere (main or Telegram), per episode/movie.
+  const canDownload = Boolean((movie as any)?.download_url) || (isEpisodeContent && (hasEpisodeDownloadLink || hasTelegramEpisodeLink));
 
   const savedPos = progress?.position_seconds ?? 0;
   const savedDur = progress?.duration_seconds ?? 0;
@@ -342,6 +349,32 @@ export function MoviePage() {
     setSelectedEpisode(0);
   };
 
+  // Which server option(s) actually have a usable link for the action the
+  // visitor picked. Used to hide "Main Server" / "Telegram Server" when that
+  // path has no link at all, instead of showing a button that does nothing.
+  const canUseMainServer = isEpisodeContent
+    ? (episodeAction === "download" ? hasEpisodeDownloadLink : hasEpisodeVideo)
+    : (episodeAction === "download" ? Boolean((movie as any)?.download_url) : hasDirectVideo);
+
+  // The episode numbers shown for the current Play/Download + Main/Telegram
+  // selection: only episodes that actually have a link for that exact
+  // combination, so a missing Player/Download/Telegram link on one episode
+  // hides just that episode's button instead of showing a dead button.
+  const displayEpisodeList = serverChoice === "telegram"
+    ? telegramEpisodeList
+    : episodeAction === "download"
+    ? episodeList.filter((ep: any) => !!ep.download_url)
+    : episodeList.filter((ep: any) => !!ep.url);
+
+  // Auto-pick the server when only one side actually has a link, so the
+  // visitor isn't shown a choice between a working button and a dead one.
+  useEffect(() => {
+    if (!episodeAction || serverChoice) return;
+    if (canUseMainServer && !canOfferTelegram) setServerChoice("main");
+    else if (!canUseMainServer && canOfferTelegram) setServerChoice("telegram");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [episodeAction, serverChoice, canUseMainServer, canOfferTelegram]);
+
   const handlePlayClick = () => chooseAction("play");
 
   const handleDownloadClick = () => {
@@ -379,8 +412,7 @@ export function MoviePage() {
   };
 
   const handleEpisodeClick = (episodeIndex: number) => {
-    const sourceList = serverChoice === "telegram" ? telegramEpisodeList : episodeList;
-    const ep = sourceList[episodeIndex];
+    const ep = displayEpisodeList[episodeIndex];
     if (!ep || !episodeAction) return;
     const url = serverChoice === "telegram"
       ? (ep.telegram_url || ep.telegram_player_url || ep.telegram_download_url)
@@ -538,7 +570,7 @@ export function MoviePage() {
                     <span className="relative z-10">{hasResume ? "Resume" : "Play"}</span>
                   </button>
                 )}
-                {(movie.download_url || (isEpisodeContent && episodeList.length > 0)) && (
+                {canDownload && (
                   <button
                     type="button"
                     onClick={handleDownloadClick}
@@ -582,6 +614,7 @@ export function MoviePage() {
                 <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.035] p-3 sm:p-4">
                   <p className="text-[10px] sm:text-xs font-black uppercase tracking-[0.2em] text-white/80 mb-3">{episodeAction === "play" ? "Play Server" : "Download Server"}</p>
                   <div className="flex flex-wrap gap-2">
+                    {canUseMainServer && (
                     <button
                       type="button"
                       onClick={() => handleServerChoice("main")}
@@ -589,6 +622,7 @@ export function MoviePage() {
                     >
                       <Server className="w-4 h-4" /> Main Server
                     </button>
+                    )}
                     {canOfferTelegram && (
                       <button
                         type="button"
@@ -648,7 +682,7 @@ export function MoviePage() {
         </section>
       )}
 
-      {episodeAction && serverChoice && isEpisodeContent && (serverChoice === "main" ? episodeList : telegramEpisodeList).length > 0 && (
+      {episodeAction && serverChoice && isEpisodeContent && displayEpisodeList.length > 0 && (
         <section className="max-w-7xl mx-auto px-4 sm:px-6 py-5">
 
 
@@ -664,7 +698,7 @@ export function MoviePage() {
               </div>
             </div>
             <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-2">
-              {(serverChoice === "telegram" ? telegramEpisodeList : episodeList).map((ep: any, idx: number) => {
+              {displayEpisodeList.map((ep: any, idx: number) => {
                 const label = String(ep.episode_number ?? idx + 1);
                 const active = episodeList.findIndex((item: any) => item.id === ep.id) === selectedEpisode;
                 return (
