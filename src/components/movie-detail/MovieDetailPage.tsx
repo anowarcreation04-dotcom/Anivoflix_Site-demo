@@ -579,25 +579,6 @@ export function MoviePage() {
                     <Download className="w-5 h-5" /> Download
                   </button>
                 )}
-                <button
-                  onClick={toggleWatchlist}
-                  aria-label="Toggle library"
-                  className={
-                    "inline-flex items-center justify-center w-12 h-12 rounded-xl border backdrop-blur-none transition-all active:scale-95 " +
-                    (inList
-                      ? "border-pink-300/60 bg-pink-400/15 text-cyan-200"
-                      : "border-white/20 bg-white/10 text-white hover:border-pink-300/60 hover:text-cyan-200")
-                  }
-                >
-                  {inList ? <BookmarkCheck className="w-5 h-5" /> : <Bookmark className="w-5 h-5" />}
-                </button>
-                <button
-                  onClick={share}
-                  aria-label="Share"
-                  className="inline-flex items-center justify-center w-12 h-12 rounded-xl border border-white/20 bg-white/10 backdrop-blur-none text-white hover:border-pink-300/60 hover:text-cyan-200 transition-all active:scale-95"
-                >
-                  <Share2 className="w-5 h-5" />
-                </button>
                 {hasResume && (
                   <button
                     onClick={() => { setPlaying(false); setTimeout(startPlaying, 20); }}
@@ -607,6 +588,13 @@ export function MoviePage() {
                   </button>
                 )}
               </div>
+
+              {canOfferTelegram && (
+                <p className="mt-3 inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold text-cyan-200/90 [text-shadow:0_0_10px_rgba(34,211,238,0.55)]">
+                  <Send className="w-3.5 h-3.5 text-[#26A5E4] drop-shadow-[0_0_6px_rgba(38,165,228,0.8)]" />
+                  Main Server কাজ না করলে Telegram Server ব্যবহার করুন
+                </p>
+              )}
 
 
 
