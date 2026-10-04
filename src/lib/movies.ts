@@ -463,3 +463,22 @@ export async function deleteMovie(id: string) {
     throw error;
   }
 }
+
+// Most-viewed published posts (highest view_count first), used by the
+// homepage "Top Watch" row.
+export async function fetchTopWatched(count = 10): Promise<Movie[]> {
+  try {
+    // Read a safety window so drafts near the top can't shrink the result.
+    const snapshot = await getDocs(
+      query(collection(db, "movies"), orderBy("view_count", "desc"), limit(Math.max(count * 3, 30))),
+    );
+    return snapshot.docs
+      .map(mapMovie)
+      .filter((m) => (m as any).status !== "draft" && m.view_count > 0)
+      .sort((a, b) => b.view_count - a.view_count)
+      .slice(0, count);
+  } catch (error) {
+    console.error("Error fetching top watched:", error);
+    return [];
+  }
+}
