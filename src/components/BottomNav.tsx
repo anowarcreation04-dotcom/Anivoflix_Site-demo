@@ -1,8 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { House, Clapperboard, MonitorPlay, Sparkles, Send, Share2 } from "lucide-react";
-import { toast } from "sonner";
-
-const TELEGRAM_URL = "https://t.me/addlist/U6W7xf_GYgMyMThl";
+import { House, Clapperboard, MonitorPlay, Sparkles, LayoutGrid } from "lucide-react";
 
 type NavItem = {
   to: "/" | "/movies" | "/series" | "/library" | "/anime" | "/tv-shows" | "/mini-drama" | "/serial";
@@ -24,25 +21,6 @@ const navItems: NavItem[] = [
  * Mobile only (md+ uses header sidebar).
  */
 export function BottomNav() {
-  const handleShare = async () => {
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: "AnivoFlix",
-          text: "Check out this awesome movie streaming site!",
-          url: window.location.origin,
-        });
-      } catch (err) {
-        if ((err as Error).name !== "AbortError") {
-          toast.error("Could not share");
-        }
-      }
-    } else {
-      await navigator.clipboard.writeText(window.location.origin);
-      toast.success("Link copied to clipboard");
-    }
-  };
-
   return (
     <>
       <nav className="fixed bottom-0 inset-x-0 z-40 md:hidden bg-black/60 backdrop-blur-none border-t border-white/10 shadow-[0_-8px_32px_rgba(0,0,0,0.5)] pb-safe">
@@ -51,25 +29,23 @@ export function BottomNav() {
           <NavLinkItem item={navItems[1]} />
           
           <div className="flex justify-center -translate-y-1">
-            <a
-              href={TELEGRAM_URL}
-              target="_blank"
-              rel="noopener noreferrer"
+            <Link
+              to="/library"
               className="group relative flex flex-col items-center justify-center transition-all"
             >
-              <div className="absolute inset-0 bg-[#37AEE2]/20 blur-xl opacity-0 group-hover:opacity-100 transition-opacity rounded-full scale-150" />
+              <div className="absolute inset-0 bg-pink-500/20 blur-xl opacity-0 group-hover:opacity-100 transition-opacity rounded-full scale-150" />
               <div className="relative z-10 flex flex-col items-center gap-0.5">
-                <div className="p-2.5 rounded-full bg-gradient-to-tr from-[#37AEE2] to-[#54c3f1] border border-white/20 shadow-[0_0_20px_rgba(55,174,226,0.4)] group-hover:scale-110 transition-all duration-300">
-                  <Send 
-                    className="h-5 w-5 text-white transition-transform duration-300 group-hover:-rotate-12 group-hover:-translate-y-0.5" 
+                <div className="p-2.5 rounded-full bg-gradient-to-tr from-purple-600 to-pink-500 border border-white/20 shadow-[0_0_20px_rgba(236,72,153,0.4)] group-hover:scale-110 transition-all duration-300">
+                  <LayoutGrid
+                    className="h-5 w-5 text-white transition-transform duration-300 group-hover:-rotate-12 group-hover:-translate-y-0.5"
                     strokeWidth={2.5}
                   />
                 </div>
-                <span className="text-[7px] font-black uppercase tracking-[0.1em] text-[#37AEE2] group-hover:text-[#54c3f1] transition-colors mt-0.5">
-                  Join
+                <span className="text-[7px] font-black uppercase tracking-[0.1em] text-pink-400 group-hover:text-pink-300 transition-colors mt-0.5">
+                  Library
                 </span>
               </div>
-            </a>
+            </Link>
           </div>
 
           <NavLinkItem item={navItems[2]} />
