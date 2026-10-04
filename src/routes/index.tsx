@@ -3,10 +3,11 @@ import { useQuery } from "@tanstack/react-query";
 import { Header } from "@/components/Header";
 import { MovieCard, MovieRow } from "@/components/MovieCard";
 import { HeroSlider } from "@/components/HeroSlider";
+import { ContinueWatchingRow, TopWatchRow } from "@/components/HomeRows";
 import { fetchMovies } from "@/lib/movies";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 export const Route = createFileRoute("/")({
   // Fetch the above-the-fold data on the server so the first HTML the
@@ -46,32 +47,6 @@ export const Route = createFileRoute("/")({
 function Home_() {
   const loaderData = Route.useLoaderData();
   const [showAllNew, setShowAllNew] = useState(false);
-  const [loadLanguageRows, setLoadLanguageRows] = useState(false);
-  const languageRowsRef = useRef<HTMLDivElement>(null);
-
-  // Fetch lower-priority language rows only when the user is actually
-  // approaching them. This avoids competing with the first paint on mobile.
-  useEffect(() => {
-    const target = languageRowsRef.current;
-    if (!target || loadLanguageRows) return;
-    if (!("IntersectionObserver" in window)) {
-      setLoadLanguageRows(true);
-      return;
-    }
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setLoadLanguageRows(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: "600px 0px" },
-    );
-    observer.observe(target);
-    return () => observer.disconnect();
-  }, [loadLanguageRows]);
-
   const { data: newest = [], isLoading: newestLoading } = useQuery({
     queryKey: ["home", "new-release", showAllNew ? "all" : "initial"],
     queryFn: () => fetchMovies({ onlyPublished: true, limitCount: showAllNew ? 60 : 12 }),
@@ -95,24 +70,6 @@ function Home_() {
     queryKey: ["home", "trending"],
     queryFn: () => fetchMovies({ onlyPublished: true, trendingOnly: true, limitCount: 12 }),
     initialData: loaderData?.trending?.length ? loaderData.trending : undefined,
-    staleTime: 30_000,
-    refetchOnWindowFocus: false,
-    gcTime: 600_000,
-  });
-
-  const { data: bengali = [], isLoading: bengaliLoading } = useQuery({
-    queryKey: ["home", "bengali"],
-    queryFn: () => fetchMovies({ onlyPublished: true, language: "Bengali", limitCount: 12 }),
-    enabled: loadLanguageRows,
-    staleTime: 30_000,
-    refetchOnWindowFocus: false,
-    gcTime: 600_000,
-  });
-
-  const { data: hindi = [], isLoading: hindiLoading } = useQuery({
-    queryKey: ["home", "hindi"],
-    queryFn: () => fetchMovies({ onlyPublished: true, language: "Hindi", limitCount: 12 }),
-    enabled: loadLanguageRows,
     staleTime: 30_000,
     refetchOnWindowFocus: false,
     gcTime: 600_000,
@@ -183,10 +140,8 @@ function Home_() {
           )}
         </section>
 
-        <div ref={languageRowsRef} className="below-fold-section">
-          <MovieRow title="Bengali" movies={bengali} isLoading={bengaliLoading} />
-          <MovieRow title="Hindi" movies={hindi} isLoading={hindiLoading} />
-        </div>
+        <ContinueWatchingRow />
+        <TopWatchRow />
       </div>
     </div>
   );
