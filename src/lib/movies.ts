@@ -28,6 +28,9 @@ export type Movie = {
   backdrop_url: string | null;
   video_url: string | null;
   download_url: string | null;
+  telegram_url?: string | null;
+  telegram_player_url?: string | null;
+  telegram_download_url?: string | null;
   banner_url: string | null;
   trailer_url: string | null;
   genre: string;
@@ -110,6 +113,9 @@ const mapMovie = (doc: any): Movie => {
     backdrop_url: data?.backdrop_url || null,
     video_url: data?.video_url || null,
     download_url: data?.download_url || null,
+    telegram_url: data?.telegram_url || null,
+    telegram_player_url: data?.telegram_player_url || null,
+    telegram_download_url: data?.telegram_download_url || null,
     banner_url: data?.banner_url || null,
     trailer_url: data?.trailer_url || null,
     genre: data?.genre || "Action",
