@@ -7,8 +7,14 @@ import anivoflixLogo from "@/assets/anivoflix-logo.png.asset.json";
  * Portrait 2:3 poster card.
  * Width driven by parent grid/flex — 3 across on tiny phones, more on wider screens.
  */
-export const MovieCard = memo(function MovieCard({ movie }: { movie: Movie }) {
-  const language = movie.languages?.[0] || "ENG";
+export const MovieCard = memo(function MovieCard({ movie, preferredLanguage }: { movie: Movie; preferredLanguage?: string }) {
+  // Normally the badge shows the first language a post was tagged with. But
+  // when a page has an active language filter (e.g. Library), show whichever
+  // language the visitor actually selected, as long as this post has it.
+  const matchedLanguage = preferredLanguage
+    ? movie.languages?.find((l) => l.toLowerCase() === preferredLanguage.toLowerCase())
+    : undefined;
+  const language = matchedLanguage || movie.languages?.[0] || "ENG";
   const languageLabel = language.toLowerCase() === "english" ? "ENG" : language;
   const season = movie.season || ((movie.type === "Series" || movie.type === "Mini Drama") ? "S01" : "");
 
