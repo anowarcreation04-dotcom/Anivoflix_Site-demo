@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { Search, Menu, Shield, Upload, Home, Film, Tv, Settings, Info, Mail, Sun, Moon } from "lucide-react";
+import { Search, Menu, Shield, Upload, Home, Film, Tv, Settings, Info, Mail, Sun, Moon, LayoutGrid, Send } from "lucide-react";
 // Firebase transition in progress
 
 import { useTheme } from "@/lib/theme";
@@ -108,7 +108,9 @@ export function Header() {
     try { localStorage.removeItem(LOGO_KEY); } catch {}
   };
 
-  const navItems: Array<{ to: "/" | "/movies" | "/series" | "/anime" | "/tv-shows" | "/mini-drama" | "/serial"; label: string; icon: typeof Home; exact?: boolean }> = [
+  const TELEGRAM_URL = "https://t.me/addlist/U6W7xf_GYgMyMThl";
+
+  const navItems: Array<{ to: "/" | "/movies" | "/series" | "/anime" | "/tv-shows" | "/mini-drama" | "/serial" | "/library"; label: string; icon: typeof Home; exact?: boolean }> = [
     { to: "/", label: "Home", icon: Home, exact: true },
     { to: "/movies", label: "Movies", icon: Film },
     { to: "/series", label: "Series", icon: Tv },
@@ -116,6 +118,7 @@ export function Header() {
     { to: "/serial", label: "Serial", icon: Tv },
     { to: "/tv-shows", label: "TV Shows", icon: Tv },
     { to: "/mini-drama", label: "Mini Drama", icon: Tv },
+    { to: "/library", label: "Library", icon: LayoutGrid },
   ];
 
   return (
@@ -157,6 +160,15 @@ export function Header() {
                 </Link>
               )}
               <div className="my-2 h-px bg-white/10" />
+              <a
+                href={TELEGRAM_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setSideOpen(false)}
+                className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-[#54c3f1] bg-[#37AEE2]/10 border border-[#37AEE2]/20 text-sm font-bold uppercase tracking-wider"
+              >
+                <Send className="h-4 w-4" /> Join Telegram
+              </a>
               <a href="#about" onClick={() => setSideOpen(false)} className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-white/60 hover:bg-white/5 hover:text-white text-sm">
                 <Info className="h-4 w-4" /> About
               </a>
