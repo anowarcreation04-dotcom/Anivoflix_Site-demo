@@ -243,6 +243,13 @@ export function AdminContent() {
   const saveMovie = async () => {
     const d = movieDialog.draft;
     const movieData = { ...d };
+    // The Languages field is edited as free text (so typing a comma doesn't
+    // fight the input); normalize it to a string array here, at save time.
+    movieData.languages = (
+      Array.isArray(movieData.languages)
+        ? movieData.languages
+        : String(movieData.languages || "").split(",")
+    ).map((l: string) => l.trim()).filter(Boolean);
     const servers = [...(movieData.movie_servers || [])];
     const episodes = [...(movieData.episodes || [])];
     const seasonsData = Array.isArray(movieData.seasons) ? [...movieData.seasons] : [];
@@ -957,7 +964,12 @@ export function AdminContent() {
               </div>
               <div className="space-y-1">
                 <Label className="text-[11px] text-white/60">Languages (Comma separated)</Label>
-                <Input placeholder="English, Bengali, Hindi" value={movieDialog.draft.languages?.join(", ") || ""} onChange={e => setMovieDialog(s => ({ ...s, draft: { ...s.draft, languages: e.target.value.split(",").map(l => l.trim()).filter(Boolean) } }))} className="bg-white/5 border-white/10 h-8 text-xs px-2" />
+                <Input
+                  placeholder="English, Bengali, Hindi"
+                  value={Array.isArray(movieDialog.draft.languages) ? movieDialog.draft.languages.join(", ") : (movieDialog.draft.languages || "")}
+                  onChange={e => setMovieDialog(s => ({ ...s, draft: { ...s.draft, languages: e.target.value } }))}
+                  className="bg-white/5 border-white/10 h-8 text-xs px-2"
+                />
               </div>
               <div className="space-y-1">
                 <Label className="text-[11px] text-white/60">Season Badge</Label>
