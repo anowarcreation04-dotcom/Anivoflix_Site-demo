@@ -133,7 +133,7 @@ function LibraryPage() {
           <>
           <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-7 gap-2.5 sm:gap-4">
             {posts.slice(0, visibleCount).map((p: any) => (
-              <MovieCard key={p.id} movie={p} />
+              <MovieCard key={p.id} movie={p} preferredLanguage={language !== "All" ? language : undefined} />
             ))}
           </div>
           {visibleCount < posts.length && (
