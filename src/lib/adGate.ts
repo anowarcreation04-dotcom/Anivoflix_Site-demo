@@ -109,18 +109,54 @@ export async function getDirectLinkUrls(): Promise<{ player: string; downloadTel
   return result;
 }
 
+/** True when an admin-entered ad value is script code rather than a plain URL. */
+function isScriptCode(value: string): boolean {
+  return /<script\b/i.test(value);
+}
+
+/**
+ * Loads an ad network's script (Popunder code) once. Scripts with the same
+ * src that are already on the page (e.g. the global Popunder) are not added
+ * twice. Safe to call repeatedly.
+ */
+export function preloadAdScript(value: string): void {
+  if (typeof document === "undefined" || !value || !isScriptCode(value)) return;
+
+  for (const source of extractScripts(value)) {
+    if (source.src && document.querySelector(`script[src="${source.src}"]`)) continue;
+
+    const script = document.createElement("script");
+    script.dataset.anivoflixGateScript = "true";
+    for (const [name, attrValue] of Object.entries(source.attributes)) {
+      if (name !== "src") script.setAttribute(name, attrValue);
+    }
+    if (source.src) {
+      script.src = source.src;
+      script.async = false;
+    } else {
+      script.textContent = source.content;
+    }
+    document.body.appendChild(script);
+  }
+}
+
 const DIRECT_LINK_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes
 
 /**
- * Gates a Play/Download/Telegram button click behind a Direct Link ad.
+ * Gates a Play/Download/Telegram button click behind a Popunder-style ad.
  *
- * First click on a given button (or first click after the 5-minute cooldown
- * expires) navigates the SAME tab to the Direct Link ad instead of running
- * the real action. Within 5 minutes of that click, further clicks on that
- * exact button run the real action directly (no ad), matching "click once
- * for the ad, click again for the destination" per-button behavior.
+ * Rules (unchanged from the old Direct Link version):
+ *  - First click on a given button (or first click after the 5-minute
+ *    cooldown expires) shows the ad instead of running the real action.
+ *  - Within 5 minutes of that click, further clicks on that exact button run
+ *    the real action directly (no ad) — "click once for the ad, click again
+ *    for the destination", per button.
+ *
+ * What changed: the ad no longer replaces the current page. It opens in a
+ * separate tab/window (popunder behaviour), so the visitor stays on the
+ * movie page and their view is never lost.
  */
-export function runGatedClick(buttonKey: string, directLinkUrl: string, action: () => void): void {
+export function runGatedClick(buttonKey: string, adUrl: string, action: () => void): void {
   if (typeof window === "undefined") {
     action();
     return;
@@ -145,7 +181,35 @@ export function runGatedClick(buttonKey: string, directLinkUrl: string, action: 
     return;
   }
 
-  window.location.href = directLinkUrl;
+  // Script mode: the admin pasted Popunder script code instead of a URL. The
+  // script listens for clicks on the page, so this very click triggers the
+  // popunder. The real action waits for the next click (same rule as before).
+  if (isScriptCode(adUrl)) {
+    preloadAdScript(adUrl);
+    return;
+  }
+
+  // Link mode: open the ad in a new tab/window and keep this page where it is.
+  let popup: Window | null = null;
+  try {
+    popup = window.open(adUrl, "_blank", "noopener,noreferrer");
+  } catch {
+    popup = null;
+  }
+
+  // If the browser blocked the popup, don't strand the visitor: run the
+  // real action instead of showing nothing.
+  if (!popup) {
+    action();
+    return;
+  }
+
+  // Try to bring focus back to this page (works in some desktop browsers).
+  try {
+    window.focus();
+  } catch {
+    // ignore
+  }
 }
 
 type ScriptSource = {
