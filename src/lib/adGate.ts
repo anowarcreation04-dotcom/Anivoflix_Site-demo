@@ -109,57 +109,21 @@ export async function getDirectLinkUrls(): Promise<{ player: string; downloadTel
   return result;
 }
 
-/** True when an admin-entered ad value is script code rather than a plain URL. */
-function isScriptCode(value: string): boolean {
-  return /<script\b/i.test(value);
-}
-
-/**
- * Loads an ad network's script (Popunder code) once. Scripts with the same
- * src that are already on the page (e.g. the global Popunder) are not added
- * twice. Safe to call repeatedly.
- */
-export function preloadAdScript(value: string): void {
-  if (typeof document === "undefined" || !value || !isScriptCode(value)) return;
-
-  for (const source of extractScripts(value)) {
-    if (source.src && document.querySelector(`script[src="${source.src}"]`)) continue;
-
-    const script = document.createElement("script");
-    script.dataset.anivoflixGateScript = "true";
-    for (const [name, attrValue] of Object.entries(source.attributes)) {
-      if (name !== "src") script.setAttribute(name, attrValue);
-    }
-    if (source.src) {
-      script.src = source.src;
-      script.async = false;
-    } else {
-      script.textContent = source.content;
-    }
-    document.body.appendChild(script);
-  }
-}
-
 const DIRECT_LINK_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes
 
 /**
  * Gates a Play/Download/Telegram button click behind a Direct Link ad.
  *
- * Rules:
- *  - First click on a given button (or first click after the 5-minute
- *    cooldown expires) sends the visitor to the Direct Link ad in the SAME
- *    tab and returns `true` (the real action did not run yet).
- *  - Within 5 minutes of that click, clicking the same button runs the real
- *    action directly (no ad) and returns `false`.
- *
- * The caller saves a "replay" (see saveAdReplay) when this returns `true`, so
- * that when the visitor comes back with the browser's Back button the page
- * they originally asked for opens automatically.
+ * First click on a given button (or first click after the 5-minute cooldown
+ * expires) navigates the SAME tab to the Direct Link ad instead of running
+ * the real action. Within 5 minutes of that click, further clicks on that
+ * exact button run the real action directly (no ad), matching "click once
+ * for the ad, click again for the destination" per-button behavior.
  */
-export function runGatedClick(buttonKey: string, adUrl: string, action: () => void): boolean {
+export function runGatedClick(buttonKey: string, directLinkUrl: string, action: () => void): void {
   if (typeof window === "undefined") {
     action();
-    return false;
+    return;
   }
 
   const storageKey = `anivoflix_adgate_${buttonKey}`;
@@ -171,60 +135,17 @@ export function runGatedClick(buttonKey: string, adUrl: string, action: () => vo
 
     if (withinCooldown) {
       action();
-      return false;
+      return;
     }
 
     window.localStorage.setItem(storageKey, String(Date.now()));
   } catch {
     // If localStorage is unavailable, fail open and just run the action.
     action();
-    return false;
+    return;
   }
 
-  // Script mode: the admin pasted Popunder script code instead of a URL. The
-  // script listens for clicks on the page, so this very click triggers it.
-  if (isScriptCode(adUrl)) {
-    preloadAdScript(adUrl);
-    return false;
-  }
-
-  window.location.href = adUrl;
-  return true;
-}
-
-// ---- Auto-open after returning from the ad (Back button) ----------------
-// Must stay shorter than DIRECT_LINK_COOLDOWN_MS so a replay can never hit
-// the ad gate a second time.
-const AD_REPLAY_KEY = "anivoflix_adgate_replay";
-const AD_REPLAY_MAX_AGE_MS = 4 * 60 * 1000;
-
-export type AdReplay =
-  | { movieId: string; kind: "server"; server: "main" | "telegram" }
-  | { movieId: string; kind: "episode"; episodeIndex: number };
-
-export function saveAdReplay(replay: AdReplay): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.sessionStorage.setItem(AD_REPLAY_KEY, JSON.stringify({ ...replay, at: Date.now() }));
-  } catch {
-    // ignore
-  }
-}
-
-/** Returns (and clears) the pending replay for this movie, if still fresh. */
-export function takeAdReplay(movieId: string): AdReplay | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = window.sessionStorage.getItem(AD_REPLAY_KEY);
-    if (!raw) return null;
-    window.sessionStorage.removeItem(AD_REPLAY_KEY);
-    const data = JSON.parse(raw);
-    if (!data || data.movieId !== movieId) return null;
-    if (Date.now() - Number(data.at) > AD_REPLAY_MAX_AGE_MS) return null;
-    return data as AdReplay;
-  } catch {
-    return null;
-  }
+  window.location.href = directLinkUrl;
 }
 
 type ScriptSource = {
