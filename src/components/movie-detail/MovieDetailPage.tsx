@@ -5,10 +5,9 @@ import { Star, Bookmark, BookmarkCheck, RotateCcw, Share2, Play, Download, Arrow
 import { Header } from "@/components/Header";
 import { MovieCard } from "@/components/MovieCard";
 import { fetchMovie, fetchMovies, incrementMovieView, subscribeToMovie } from "@/lib/movies";
-import { addToContinueWatching, CONTINUE_WATCHING_DELAY_MS } from "@/lib/continueWatching";
 import type { Movie } from "@/lib/movies";
 import { db } from "@/lib/firebase";
-import { getDirectLinkUrls, runGatedClick, DEFAULT_DIRECT_LINK_PLAYER, DEFAULT_DIRECT_LINK_DOWNLOAD_TELEGRAM } from "@/lib/adGate";
+import { getDirectLinkUrls, preloadAdScript, runGatedClick, DEFAULT_DIRECT_LINK_PLAYER, DEFAULT_DIRECT_LINK_DOWNLOAD_TELEGRAM } from "@/lib/adGate";
 import { 
   collection, 
   getDocs, 
@@ -153,7 +152,12 @@ export function MoviePage() {
   useEffect(() => {
     let cancelled = false;
     getDirectLinkUrls().then((urls) => {
-      if (!cancelled) setDirectLinks(urls);
+      if (cancelled) return;
+      setDirectLinks(urls);
+      // If these are Popunder script codes, load them now so they are ready
+      // to fire on the visitor's first click.
+      preloadAdScript(urls.player);
+      preloadAdScript(urls.downloadTelegram);
     });
     return () => { cancelled = true; };
   }, []);
@@ -335,16 +339,6 @@ export function MoviePage() {
       incrementMovieView(id);
     }
   }, [id]);
-
-  // Continue Watching: if the visitor stays on this post for 2 minutes,
-  // save it to their list. Leaving earlier cancels the timer.
-  useEffect(() => {
-    if (typeof window === "undefined" || !movie?.id) return;
-    const timer = window.setTimeout(() => {
-      addToContinueWatching(movie as any);
-    }, CONTINUE_WATCHING_DELAY_MS);
-    return () => window.clearTimeout(timer);
-  }, [movie?.id]);
 
   const startPlaying = (episodeIndex = selectedEpisode) => {
     setSelectedEpisode(episodeIndex);
