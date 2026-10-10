@@ -143,23 +143,23 @@ export function preloadAdScript(value: string): void {
 const DIRECT_LINK_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes
 
 /**
- * Gates a Play/Download/Telegram button click behind a Popunder-style ad.
+ * Gates a Play/Download/Telegram button click behind a Direct Link ad.
  *
- * Rules (unchanged from the old Direct Link version):
+ * Rules:
  *  - First click on a given button (or first click after the 5-minute
- *    cooldown expires) shows the ad instead of running the real action.
- *  - Within 5 minutes of that click, further clicks on that exact button run
- *    the real action directly (no ad) — "click once for the ad, click again
- *    for the destination", per button.
+ *    cooldown expires) sends the visitor to the Direct Link ad in the SAME
+ *    tab and returns `true` (the real action did not run yet).
+ *  - Within 5 minutes of that click, clicking the same button runs the real
+ *    action directly (no ad) and returns `false`.
  *
- * What changed: the ad no longer replaces the current page. It opens in a
- * separate tab/window (popunder behaviour), so the visitor stays on the
- * movie page and their view is never lost.
+ * The caller saves a "replay" (see saveAdReplay) when this returns `true`, so
+ * that when the visitor comes back with the browser's Back button the page
+ * they originally asked for opens automatically.
  */
-export function runGatedClick(buttonKey: string, adUrl: string, action: () => void): void {
+export function runGatedClick(buttonKey: string, adUrl: string, action: () => void): boolean {
   if (typeof window === "undefined") {
     action();
-    return;
+    return false;
   }
 
   const storageKey = `anivoflix_adgate_${buttonKey}`;
@@ -171,44 +171,59 @@ export function runGatedClick(buttonKey: string, adUrl: string, action: () => vo
 
     if (withinCooldown) {
       action();
-      return;
+      return false;
     }
 
     window.localStorage.setItem(storageKey, String(Date.now()));
   } catch {
     // If localStorage is unavailable, fail open and just run the action.
     action();
-    return;
+    return false;
   }
 
   // Script mode: the admin pasted Popunder script code instead of a URL. The
-  // script listens for clicks on the page, so this very click triggers the
-  // popunder. The real action waits for the next click (same rule as before).
+  // script listens for clicks on the page, so this very click triggers it.
   if (isScriptCode(adUrl)) {
     preloadAdScript(adUrl);
-    return;
+    return false;
   }
 
-  // Link mode: open the ad in a new tab/window and keep this page where it is.
-  let popup: Window | null = null;
+  window.location.href = adUrl;
+  return true;
+}
+
+// ---- Auto-open after returning from the ad (Back button) ----------------
+// Must stay shorter than DIRECT_LINK_COOLDOWN_MS so a replay can never hit
+// the ad gate a second time.
+const AD_REPLAY_KEY = "anivoflix_adgate_replay";
+const AD_REPLAY_MAX_AGE_MS = 4 * 60 * 1000;
+
+export type AdReplay =
+  | { movieId: string; kind: "server"; server: "main" | "telegram" }
+  | { movieId: string; kind: "episode"; episodeIndex: number };
+
+export function saveAdReplay(replay: AdReplay): void {
+  if (typeof window === "undefined") return;
   try {
-    popup = window.open(adUrl, "_blank", "noopener,noreferrer");
-  } catch {
-    popup = null;
-  }
-
-  // If the browser blocked the popup, don't strand the visitor: run the
-  // real action instead of showing nothing.
-  if (!popup) {
-    action();
-    return;
-  }
-
-  // Try to bring focus back to this page (works in some desktop browsers).
-  try {
-    window.focus();
+    window.sessionStorage.setItem(AD_REPLAY_KEY, JSON.stringify({ ...replay, at: Date.now() }));
   } catch {
     // ignore
+  }
+}
+
+/** Returns (and clears) the pending replay for this movie, if still fresh. */
+export function takeAdReplay(movieId: string): AdReplay | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(AD_REPLAY_KEY);
+    if (!raw) return null;
+    window.sessionStorage.removeItem(AD_REPLAY_KEY);
+    const data = JSON.parse(raw);
+    if (!data || data.movieId !== movieId) return null;
+    if (Date.now() - Number(data.at) > AD_REPLAY_MAX_AGE_MS) return null;
+    return data as AdReplay;
+  } catch {
+    return null;
   }
 }
 
