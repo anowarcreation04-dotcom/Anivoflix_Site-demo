@@ -5,9 +5,10 @@ import { Star, Bookmark, BookmarkCheck, RotateCcw, Share2, Play, Download, Arrow
 import { Header } from "@/components/Header";
 import { MovieCard } from "@/components/MovieCard";
 import { fetchMovie, fetchMovies, incrementMovieView, subscribeToMovie } from "@/lib/movies";
+import { addToContinueWatching, CONTINUE_WATCHING_DELAY_MS } from "@/lib/continueWatching";
 import type { Movie } from "@/lib/movies";
 import { db } from "@/lib/firebase";
-import { getDirectLinkUrls, preloadAdScript, runGatedClick, saveAdReplay, takeAdReplay, type AdReplay, DEFAULT_DIRECT_LINK_PLAYER, DEFAULT_DIRECT_LINK_DOWNLOAD_TELEGRAM } from "@/lib/adGate";
+import { getDirectLinkUrls, runGatedClick, DEFAULT_DIRECT_LINK_PLAYER, DEFAULT_DIRECT_LINK_DOWNLOAD_TELEGRAM } from "@/lib/adGate";
 import { 
   collection, 
   getDocs, 
@@ -152,12 +153,7 @@ export function MoviePage() {
   useEffect(() => {
     let cancelled = false;
     getDirectLinkUrls().then((urls) => {
-      if (cancelled) return;
-      setDirectLinks(urls);
-      // If these are Popunder script codes, load them now so they are ready
-      // to fire on the visitor's first click.
-      preloadAdScript(urls.player);
-      preloadAdScript(urls.downloadTelegram);
+      if (!cancelled) setDirectLinks(urls);
     });
     return () => { cancelled = true; };
   }, []);
@@ -340,6 +336,16 @@ export function MoviePage() {
     }
   }, [id]);
 
+  // Continue Watching: if the visitor stays on this post for 2 minutes,
+  // save it to their list. Leaving earlier cancels the timer.
+  useEffect(() => {
+    if (typeof window === "undefined" || !movie?.id) return;
+    const timer = window.setTimeout(() => {
+      addToContinueWatching(movie as any);
+    }, CONTINUE_WATCHING_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [movie?.id]);
+
   const startPlaying = (episodeIndex = selectedEpisode) => {
     setSelectedEpisode(episodeIndex);
     setPlaying(true);
@@ -393,51 +399,25 @@ export function MoviePage() {
     }
   };
 
-  // True while the page is auto-opening the visitor's destination after they
-  // came back from the ad. A programmatic window.open would be blocked by the
-  // browser then, so the destination opens in this tab instead.
-  const replayingRef = useRef(false);
-  const openDestination = (url: string) => {
-    if (replayingRef.current) window.location.href = url;
-    else window.open(url, "_blank", "noopener,noreferrer");
-  };
-
-  // Called when a click sent the visitor to the ad: remember what they wanted
-  // (and the current view) so it opens automatically when they return.
-  const rememberReplay = (replay: AdReplay, nextServer: string | null, nextEpisode: number) => {
-    try {
-      window.sessionStorage.setItem(
-        viewStateKey,
-        JSON.stringify({ episodeAction, serverChoice: nextServer, selectedEpisode: nextEpisode })
-      );
-    } catch {
-      // ignore
-    }
-    saveAdReplay(replay);
-  };
-
   const handleServerChoice = (server: "main" | "telegram") => {
     if (!episodeAction) return;
     setServerChoice(server);
     setSelectedEpisode(0);
-    const replay: AdReplay = { movieId: id, kind: "server", server };
     if (server === "main" && !isEpisodeContent) {
       if (episodeAction === "play") {
-        if (runGatedClick(`player-${id}`, directLinks.player, () => startPlaying(0))) {
-          rememberReplay(replay, server, 0);
-        }
+        runGatedClick(`player-${id}`, directLinks.player, () => startPlaying(0));
       } else if ((movie as any)?.download_url) {
         const downloadUrl = (movie as any).download_url;
-        if (runGatedClick(`download-${id}`, directLinks.downloadTelegram, () => openDestination(downloadUrl))) {
-          rememberReplay(replay, server, 0);
-        }
+        runGatedClick(`download-${id}`, directLinks.downloadTelegram, () =>
+          window.open(downloadUrl, "_blank", "noopener,noreferrer")
+        );
       }
     } else if (server === "telegram" && !isEpisodeContent) {
       const url = (movie as any)?.telegram_url || (movie as any)?.telegram_player_url || (movie as any)?.telegram_download_url;
       if (url) {
-        if (runGatedClick(`telegram-${id}`, directLinks.downloadTelegram, () => openDestination(url))) {
-          rememberReplay(replay, server, 0);
-        }
+        runGatedClick(`telegram-${id}`, directLinks.downloadTelegram, () =>
+          window.open(url, "_blank", "noopener,noreferrer")
+        );
       }
     }
   };
@@ -452,52 +432,23 @@ export function MoviePage() {
 
     const originalIndex = episodeList.findIndex((item: any) => item.id === ep.id);
     const buttonKeySuffix = ep.id || `${episodeIndex}`;
-    const targetIndex = originalIndex >= 0 ? originalIndex : episodeIndex;
-    setSelectedEpisode(targetIndex);
-    const replay: AdReplay = { movieId: id, kind: "episode", episodeIndex };
-    let sentToAd = false;
+    setSelectedEpisode(originalIndex >= 0 ? originalIndex : episodeIndex);
     if (serverChoice === "main") {
       if (episodeAction === "play") {
-        sentToAd = runGatedClick(`player-${id}-${buttonKeySuffix}`, directLinks.player, () => startPlaying(targetIndex));
+        const targetIndex = originalIndex >= 0 ? originalIndex : episodeIndex;
+        runGatedClick(`player-${id}-${buttonKeySuffix}`, directLinks.player, () => startPlaying(targetIndex));
       } else {
-        sentToAd = runGatedClick(`download-${id}-${buttonKeySuffix}`, directLinks.downloadTelegram, () =>
-          openDestination(url)
+        runGatedClick(`download-${id}-${buttonKeySuffix}`, directLinks.downloadTelegram, () =>
+          window.open(url, "_blank", "noopener,noreferrer")
         );
       }
     } else {
-      sentToAd = runGatedClick(`telegram-${id}-${buttonKeySuffix}`, directLinks.downloadTelegram, () => {
-        openDestination(url);
+      runGatedClick(`telegram-${id}-${buttonKeySuffix}`, directLinks.downloadTelegram, () => {
+        window.open(url, "_blank", "noopener,noreferrer");
         toast.success(episodeAction === "download" ? "Opening Telegram download…" : "Opening Telegram player…");
       });
     }
-    if (sentToAd) rememberReplay(replay, serverChoice, targetIndex);
   };
-
-  // When the visitor returns from the ad (Back button), open the page they
-  // originally clicked automatically — they don't have to click again.
-  const replayHandlersRef = useRef({ handleServerChoice, handleEpisodeClick });
-  replayHandlersRef.current = { handleServerChoice, handleEpisodeClick };
-  useEffect(() => {
-    if (typeof window === "undefined" || !movie?.id) return;
-    const run = () => {
-      const replay = takeAdReplay(id);
-      if (!replay) return;
-      replayingRef.current = true;
-      try {
-        if (replay.kind === "episode") replayHandlersRef.current.handleEpisodeClick(replay.episodeIndex);
-        else replayHandlersRef.current.handleServerChoice(replay.server);
-      } finally {
-        replayingRef.current = false;
-      }
-    };
-    run();
-    const onPageShow = (e: PageTransitionEvent) => {
-      if (e.persisted) run();
-    };
-    window.addEventListener("pageshow", onPageShow);
-    return () => window.removeEventListener("pageshow", onPageShow);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [movie?.id]);
 
   const toggleWatchlist = async () => {
     if (!user) return;
