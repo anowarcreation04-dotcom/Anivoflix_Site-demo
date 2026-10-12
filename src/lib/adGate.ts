@@ -24,7 +24,7 @@ export async function injectGlobalPopunderAds(): Promise<() => void> {
   marker.dataset.anivoflixPopunderLoader = "true";
   document.head.appendChild(marker);
 
-  let code = POPUNDER_AD_SNIPPET;
+  let code: string | null = POPUNDER_AD_SNIPPET;
 
   try {
     const { doc, getDoc } = await import("firebase/firestore");
@@ -32,17 +32,19 @@ export async function injectGlobalPopunderAds(): Promise<() => void> {
 
     const snap = await getDoc(doc(db, "ads_settings", "popunder"));
     const data = snap.exists() ? snap.data() : null;
-    const configured =
-      data &&
-      data.is_enabled !== false &&
-      typeof data.code === "string" &&
-      data.code.trim();
-
-    // If the admin record is empty/invalid, fall back to the known-good default.
-    if (configured) code = data.code.trim();
+    if (data) {
+      if (data.is_enabled === false) {
+        // Admin turned it OFF: do not load any popunder.
+        code = null;
+      } else if (typeof data.code === "string" && data.code.trim()) {
+        code = data.code.trim();
+      }
+    }
   } catch (error) {
     console.error("Failed to load Popunder settings; using default:", error);
   }
+
+  if (!code) return () => {};
 
   const injected: HTMLElement[] = [];
 
@@ -78,8 +80,8 @@ export async function injectGlobalPopunderAds(): Promise<() => void> {
  * Download + Telegram) from Firestore, falling back to the known-good
  * defaults if an admin record is missing/disabled/empty.
  */
-export async function getDirectLinkUrls(): Promise<{ player: string; downloadTelegram: string }> {
-  const result = {
+export async function getDirectLinkUrls(): Promise<{ player: string | null; downloadTelegram: string | null }> {
+  const result: { player: string | null; downloadTelegram: string | null } = {
     player: DEFAULT_DIRECT_LINK_PLAYER,
     downloadTelegram: DEFAULT_DIRECT_LINK_DOWNLOAD_TELEGRAM,
   };
@@ -93,14 +95,17 @@ export async function getDirectLinkUrls(): Promise<{ player: string; downloadTel
       getDoc(doc(db, "ads_settings", "direct_link_download_telegram")),
     ]);
 
+    // Admin switch OFF => null => no ad redirect at all.
     const playerData = playerSnap.exists() ? playerSnap.data() : null;
-    if (playerData && playerData.is_enabled !== false && typeof playerData.code === "string" && playerData.code.trim()) {
-      result.player = playerData.code.trim();
+    if (playerData) {
+      if (playerData.is_enabled === false) result.player = null;
+      else if (typeof playerData.code === "string" && playerData.code.trim()) result.player = playerData.code.trim();
     }
 
     const dtData = dtSnap.exists() ? dtSnap.data() : null;
-    if (dtData && dtData.is_enabled !== false && typeof dtData.code === "string" && dtData.code.trim()) {
-      result.downloadTelegram = dtData.code.trim();
+    if (dtData) {
+      if (dtData.is_enabled === false) result.downloadTelegram = null;
+      else if (typeof dtData.code === "string" && dtData.code.trim()) result.downloadTelegram = dtData.code.trim();
     }
   } catch (error) {
     console.error("Failed to load Direct Link settings; using defaults:", error);
@@ -120,8 +125,9 @@ const DIRECT_LINK_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes
  * exact button run the real action directly (no ad), matching "click once
  * for the ad, click again for the destination" per-button behavior.
  */
-export function runGatedClick(buttonKey: string, directLinkUrl: string, action: () => void): void {
-  if (typeof window === "undefined") {
+export function runGatedClick(buttonKey: string, directLinkUrl: string | null, action: () => void): void {
+  // Ad disabled from the admin panel: just run the real action.
+  if (!directLinkUrl || typeof window === "undefined") {
     action();
     return;
   }
