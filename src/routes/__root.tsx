@@ -16,7 +16,8 @@ import { BottomNav } from "@/components/BottomNav";
 import { Footer } from "@/components/Footer";
 import { SplashScreen } from "@/components/SplashScreen";
 import { reportLovableError } from "../lib/lovable-error-reporting";
-import { injectGlobalPopunderAds } from "@/lib/adGate";
+import { injectGlobalPopunderAds, injectGlobalPageAds } from "@/lib/adGate";
+import { AdBanner } from "@/components/AdBanner";
 
 function NotFoundComponent() {
   return (
@@ -171,6 +172,7 @@ function RootComponent() {
     void injectGlobalPopunderAds().then((fn) => {
       cleanup = fn;
     });
+    void injectGlobalPageAds();
     return () => cleanup?.();
   }, [isAdminPage]);
 
@@ -198,7 +200,9 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <SplashScreen />
+      {!isAdminPage && <AdBanner adKey="banner_top" />}
       <Outlet />
+      {!isAdminPage && <AdBanner adKey="banner_bottom" />}
       {!isAdminPage && <Footer />}
       {!isAdminPage && <BottomNav />}
       <Toaster theme="dark" position="top-center" />
