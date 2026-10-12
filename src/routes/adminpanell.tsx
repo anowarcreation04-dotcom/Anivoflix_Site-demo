@@ -1237,7 +1237,8 @@ export function AdminContent() {
 
 function AdSettingCard({ title, description, adKey, hasPosition, defaultCode = "" }: { title: string; description: string; adKey: string; hasPosition?: boolean; defaultCode?: string }) {
   const [code, setCode] = useState(defaultCode);
-  const [isEnabled, setIsEnabled] = useState(false);
+  // If a default exists and no record is saved yet, the site uses the default (i.e. it is ON).
+  const [isEnabled, setIsEnabled] = useState(Boolean(defaultCode));
   const [position, setPosition] = useState("bottom");
   const [isLoading, setIsLoading] = useState(true);
 
@@ -1249,8 +1250,8 @@ function AdSettingCard({ title, description, adKey, hasPosition, defaultCode = "
 
         if (docSnap.exists()) {
           const data = docSnap.data();
-          setCode(data.code || "");
-          setIsEnabled(data.is_enabled || false);
+          setCode(data.code || defaultCode);
+          setIsEnabled(data.is_enabled !== false && Boolean(data.is_enabled));
           setPosition(data.position || "bottom");
         }
       } catch (error) {
@@ -1280,7 +1281,11 @@ function AdSettingCard({ title, description, adKey, hasPosition, defaultCode = "
 
   const handleStatusToggle = async (status: boolean) => {
     try {
-      await updateDoc(doc(db, "ads_settings", adKey), { is_enabled: status });
+      await setDoc(
+        doc(db, "ads_settings", adKey),
+        { code, is_enabled: status, position, updated_at: serverTimestamp() },
+        { merge: true }
+      );
       setIsEnabled(status);
       toast.success(`Ad ${status ? 'Activated' : 'Revoked'}`);
     } catch (error) {
