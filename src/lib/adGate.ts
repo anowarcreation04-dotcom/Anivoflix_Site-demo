@@ -154,6 +154,81 @@ export function runGatedClick(buttonKey: string, directLinkUrl: string | null, a
   window.location.href = directLinkUrl;
 }
 
+/**
+ * Reads one admin-controlled ad slot. Returns the code ONLY if the record
+ * exists, is enabled and is not empty. Disabled / missing => null (no ad).
+ */
+export async function getAdCode(key: string): Promise<string | null> {
+  try {
+    const { doc, getDoc } = await import("firebase/firestore");
+    const { db } = await import("@/lib/firebase");
+    const snap = await getDoc(doc(db, "ads_settings", key));
+    if (!snap.exists()) return null;
+    const data = snap.data();
+    if (data.is_enabled !== true) return null;
+    if (typeof data.code !== "string" || !data.code.trim()) return null;
+    return data.code.trim();
+  } catch (error) {
+    console.error(`Failed to load ad "${key}":`, error);
+    return null;
+  }
+}
+
+/**
+ * Puts admin-entered ad code (HTML and/or <script>) inside a container.
+ * <script> tags are re-created as real elements so they actually execute
+ * (scripts added through innerHTML never run).
+ */
+export function mountAdCode(container: HTMLElement, code: string): void {
+  if (typeof document === "undefined") return;
+  const tpl = document.createElement("template");
+  // Plain JavaScript without any tag: wrap it in a script.
+  tpl.innerHTML = /<[a-z!][\s\S]*>/i.test(code) ? code : `<script>${code}</script>`;
+
+  tpl.content.querySelectorAll("script").forEach((old) => {
+    const fresh = document.createElement("script");
+    for (const attr of Array.from(old.attributes)) fresh.setAttribute(attr.name, attr.value);
+    if (old.src) fresh.async = false;
+    else fresh.textContent = old.textContent;
+    old.replaceWith(fresh);
+  });
+
+  container.appendChild(tpl.content);
+}
+
+let globalAdsInjected = false;
+
+/**
+ * Injects the Head / Post Head / Body / Social Bar placements configured
+ * in the admin panel. Only enabled placements are loaded.
+ */
+export async function injectGlobalPageAds(): Promise<void> {
+  if (typeof document === "undefined" || globalAdsInjected) return;
+  globalAdsInjected = true;
+
+  const [head, postHead, body, socialBar] = await Promise.all([
+    getAdCode("head"),
+    getAdCode("post_head"),
+    getAdCode("body"),
+    getAdCode("social_bar"),
+  ]);
+
+  const place = (code: string | null, name: string, parent: HTMLElement, atStart = false) => {
+    if (!code) return;
+    const holder = document.createElement("div");
+    holder.dataset.anivoflixAd = name;
+    holder.style.display = "contents";
+    if (atStart && parent.firstChild) parent.insertBefore(holder, parent.firstChild);
+    else parent.appendChild(holder);
+    mountAdCode(holder, code);
+  };
+
+  place(head, "head", document.head);
+  place(postHead, "post_head", document.body, true);
+  place(body, "body", document.body);
+  place(socialBar, "social_bar", document.body);
+}
+
 type ScriptSource = {
   src?: string;
   content: string;
