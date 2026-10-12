@@ -145,7 +145,7 @@ export function MoviePage() {
   const [playing, setPlaying] = useState(false);
   const [episodeAction, setEpisodeAction] = useState<"play" | "download" | null>(initialViewState.episodeAction);
   const [serverChoice, setServerChoice] = useState<"main" | "telegram" | null>(initialViewState.serverChoice);
-  const [directLinks, setDirectLinks] = useState({
+  const [directLinks, setDirectLinks] = useState<{ player: string | null; downloadTelegram: string | null }>({
     player: DEFAULT_DIRECT_LINK_PLAYER,
     downloadTelegram: DEFAULT_DIRECT_LINK_DOWNLOAD_TELEGRAM,
   });
