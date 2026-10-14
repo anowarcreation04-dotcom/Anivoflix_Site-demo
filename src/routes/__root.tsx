@@ -16,7 +16,7 @@ import { BottomNav } from "@/components/BottomNav";
 import { Footer } from "@/components/Footer";
 import { SplashScreen } from "@/components/SplashScreen";
 import { reportLovableError } from "../lib/lovable-error-reporting";
-import { injectGlobalPopunderAds, injectGlobalPageAds } from "@/lib/adGate";
+import { injectGlobalPopunderAds, injectGlobalPageAds, isPopunderLoaded } from "@/lib/adGate";
 import { AdBanner } from "@/components/AdBanner";
 
 function NotFoundComponent() {
@@ -163,17 +163,42 @@ function RootComponent() {
   const { pathname } = useRouterState({ select: (s) => s.location });
   const isAdminPage = pathname.startsWith("/adminpanell") || pathname.startsWith("/admin");
   
-  // Public pages use exactly two Popunder placements. The old global OneClick
-  // injection is intentionally removed so it cannot compete with or duplicate
-  // the Popunder tags on the player/detail pages.
+  // Pages where the Popunder must NOT run:
+  // post pages (Play / Download): /$id and /movie/$id, and the search page: /search.
+  const isPostPage = useRouterState({
+    select: (s) =>
+      s.matches.some(
+        (m) =>
+          m.routeId === "/$id" ||
+          m.routeId === "/movie/$id" ||
+          m.routeId === "/search"
+      ),
+  });
+
+  // Popunder runs on every public page EXCEPT post pages and search.
+  // A third-party popunder script can't be unloaded once it has run, so if it
+  // was already loaded earlier in this session (e.g. user came from the home
+  // page) we do one full reload of the post page. The reload starts clean and
+  // the popunder is not injected there.
   useEffect(() => {
     if (typeof window === "undefined" || isAdminPage) return;
+
+    if (isPostPage) {
+      if (isPopunderLoaded()) window.location.reload();
+      return;
+    }
+
     let cleanup: (() => void) | undefined;
     void injectGlobalPopunderAds().then((fn) => {
       cleanup = fn;
     });
-    void injectGlobalPageAds();
     return () => cleanup?.();
+  }, [isAdminPage, isPostPage]);
+
+  // Head / Post Head / Body / Social Bar placements are unchanged.
+  useEffect(() => {
+    if (typeof window === "undefined" || isAdminPage) return;
+    void injectGlobalPageAds();
   }, [isAdminPage]);
 
   useEffect(() => {
