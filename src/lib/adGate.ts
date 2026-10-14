@@ -12,6 +12,11 @@ export const DEFAULT_DIRECT_LINK_DOWNLOAD_TELEGRAM =
  * innerHTML does not execute them in browsers, which was the main reason the
  * previous popunder implementation could silently do nothing.
  */
+export function isPopunderLoaded(): boolean {
+  if (typeof document === "undefined") return false;
+  return Boolean(document.querySelector('[data-anivoflix-popunder-loader="true"]'));
+}
+
 export async function injectGlobalPopunderAds(): Promise<() => void> {
   if (typeof document === "undefined") return () => {};
 
