@@ -4,10 +4,7 @@ import { doc, getDoc } from "firebase/firestore";
 import anivoflixLogo from "@/assets/anivoflix-logo.svg";
 import { db } from "@/lib/firebase";
 
-type InstallPromptEvent = Event & {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
-};
+const APP_LINK = "#app-download";
 const DEFAULT_SOCIALS = {
   facebook: "https://facebook.com/groups/DramaWorldBD",
   telegram: "https://t.me/addlist/U6W7xf_GYgMyMThl",
@@ -31,97 +28,10 @@ type Social = {
 
 type FooterKey = keyof typeof DEFAULT_FOOTER_CONTENT;
 
-type BeforeInstallPromptEvent = Event & {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
-};
-
 export function Footer() {
   const [links, setLinks] = useState(DEFAULT_SOCIALS);
   const [footerContent, setFooterContent] = useState(DEFAULT_FOOTER_CONTENT);
   const [activePage, setActivePage] = useState<FooterKey | null>(null);
-  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [installHelp, setInstallHelp] = useState(false);
-  const [isInstalled, setIsInstalled] = useState(false);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    const standalone = window.matchMedia("(display-mode: standalone)").matches ||
-      ("standalone" in window.navigator && Boolean((window.navigator as Navigator & { standalone?: boolean }).standalone));
-    setIsInstalled(standalone);
-
-    const onBeforeInstallPrompt = (event: Event) => {
-      event.preventDefault();
-      setInstallPrompt(event as BeforeInstallPromptEvent);
-    };
-    const onInstalled = () => {
-      setIsInstalled(true);
-      setInstallPrompt(null);
-      setInstallHelp(false);
-    };
-
-    window.addEventListener("beforeinstallprompt", onBeforeInstallPrompt);
-    window.addEventListener("appinstalled", onInstalled);
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch((error) => {
-        console.error("Service worker registration failed", error);
-      });
-    }
-
-    return () => {
-      window.removeEventListener("beforeinstallprompt", onBeforeInstallPrompt);
-      window.removeEventListener("appinstalled", onInstalled);
-    };
-  }, []);
-
-  const handleGetApp = async () => {
-    if (isInstalled) {
-      setInstallHelp(true);
-      return;
-    }
-    if (installPrompt) {
-      try {
-        await installPrompt.prompt();
-        const choice = await installPrompt.userChoice;
-        if (choice.outcome === "accepted") setInstallPrompt(null);
-      } catch (error) {
-        console.error("App install prompt failed", error);
-        setInstallHelp(true);
-      }
-      return;
-    }
-    setInstallHelp(true);
-  };
-  const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
-  const [showInstallHelp, setShowInstallHelp] = useState(false);
-
-  useEffect(() => {
-    const handleBeforeInstallPrompt = (event: Event) => {
-      event.preventDefault();
-      setInstallPrompt(event as InstallPromptEvent);
-    };
-    const handleAppInstalled = () => {
-      setInstallPrompt(null);
-      setShowInstallHelp(false);
-    };
-    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-    window.addEventListener("appinstalled", handleAppInstalled);
-    return () => {
-      window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-      window.removeEventListener("appinstalled", handleAppInstalled);
-    };
-  }, []);
-
-  const handleInstallClick = async () => {
-    if (installPrompt) {
-      await installPrompt.prompt();
-      const choice = await installPrompt.userChoice;
-      if (choice.outcome === "accepted") setInstallPrompt(null);
-      return;
-    }
-    setShowInstallHelp(true);
-  };
 
   useEffect(() => {
     let active = true;
@@ -184,9 +94,9 @@ export function Footer() {
             ))}
           </div>
 
-          <button type="button" onClick={handleInstallClick} className="mt-3 inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-bold uppercase tracking-wider text-white bg-gradient-to-r from-purple-600 to-pink-500 shadow-[0_0_30px_rgba(168,85,247,0.45)] hover:shadow-[0_0_45px_rgba(236,72,153,0.6)] hover:-translate-y-0.5 transition-all">
+          <a href={APP_LINK} className="mt-3 inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-bold uppercase tracking-wider text-white bg-gradient-to-r from-purple-600 to-pink-500 shadow-[0_0_30px_rgba(168,85,247,0.45)] hover:shadow-[0_0_45px_rgba(236,72,153,0.6)] hover:-translate-y-0.5 transition-all">
             <Smartphone className="h-4 w-4" /> Get the App
-          </button>
+          </a>
 
           <p className="font-display font-medium leading-snug tracking-tight max-w-2xl mt-4 text-sm sm:text-base md:text-lg text-white/80">
             Stream your favorite movies &amp; series.<br />
@@ -205,50 +115,6 @@ export function Footer() {
           <p className="text-[11px] text-white/40 mt-2 uppercase tracking-widest">© {new Date().getFullYear()} AnivoFlix — All rights reserved</p>
         </div>
       </footer>
-
-      {showInstallHelp && (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/75 px-4 py-6 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="install-help-title">
-          <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#111] p-5 text-white shadow-2xl">
-            <div className="flex items-center justify-between gap-4">
-              <h2 id="install-help-title" className="text-lg font-bold">Install AnivoFlix</h2>
-              <button type="button" onClick={() => setShowInstallHelp(false)} aria-label="Close" className="rounded-lg p-2 text-white/60 hover:bg-white/10 hover:text-white">
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <p className="mt-3 text-sm leading-6 text-white/75">
-              If your browser supports app installation, use its menu to add AnivoFlix to your device. In Chrome on Android, tap ⋮ and choose “Install app” or “Add to Home screen”. In Safari on iPhone/iPad, tap Share, then “Add to Home Screen”. The option name can vary by browser.
-            </p>
-            <button type="button" onClick={() => setShowInstallHelp(false)} className="mt-5 w-full rounded-lg bg-gradient-to-r from-purple-600 to-pink-500 px-4 py-2.5 text-sm font-bold">Got it</button>
-          </div>
-        </div>
-      )}
-
-      {installHelp && (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/75 px-4 py-6 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Install AnivoFlix">
-          <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#111] p-5 text-white shadow-2xl">
-            <div className="flex items-center justify-between gap-4">
-              <h2 className="text-lg font-bold">{isInstalled ? "AnivoFlix is installed" : "Install AnivoFlix"}</h2>
-              <button type="button" onClick={() => setInstallHelp(false)} aria-label="Close" className="rounded-lg p-2 text-white/60 hover:bg-white/10 hover:text-white">
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            {isInstalled ? (
-              <p className="mt-3 text-sm leading-6 text-white/75">You can open AnivoFlix from your home screen or app list.</p>
-            ) : (
-              <div className="mt-3 space-y-3 text-sm leading-6 text-white/75">
-                <p>Your browser does not currently provide the one-tap install prompt. You can install AnivoFlix from this same browser:</p>
-                <ol className="list-decimal space-y-1 pl-5">
-                  <li>Open the browser menu (⋮).</li>
-                  <li>Choose <strong className="text-white">Install app</strong> or <strong className="text-white">Add to Home screen</strong>.</li>
-                  <li>Confirm the installation.</li>
-                </ol>
-                <p className="text-xs text-white/50">If you do not see this option, make sure you are visiting https://anivoflix.com in a supported browser and try again later.</p>
-              </div>
-            )}
-            <button type="button" onClick={() => setInstallHelp(false)} className="mt-5 w-full rounded-lg bg-gradient-to-r from-purple-600 to-pink-500 px-4 py-2.5 text-sm font-bold text-white">Got it</button>
-          </div>
-        </div>
-      )}
 
       {activePage && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 px-4 py-6 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={activePage}>
