@@ -8,7 +8,7 @@ import { fetchMovie, fetchMovies, incrementMovieView, subscribeToMovie } from "@
 import { addToContinueWatching, CONTINUE_WATCHING_DELAY_MS } from "@/lib/continueWatching";
 import type { Movie } from "@/lib/movies";
 import { db } from "@/lib/firebase";
-import { getDirectLinkUrls, runGatedClick, injectGlobalPopunderAds, DEFAULT_DIRECT_LINK_PLAYER, DEFAULT_DIRECT_LINK_DOWNLOAD_TELEGRAM } from "@/lib/adGate";
+import { getDirectLinkUrls, runGatedClick, DEFAULT_DIRECT_LINK_PLAYER, DEFAULT_DIRECT_LINK_DOWNLOAD_TELEGRAM } from "@/lib/adGate";
 import { 
   collection, 
   getDocs, 
@@ -739,41 +739,11 @@ export function MoviePage() {
 }
 
 function YouMayLike({ movies, title = "Related Posts" }: { movies: Movie[]; title?: string }) {
-  const sectionRef = useRef<HTMLElement>(null);
-
-  // The Popunder is intentionally NOT loaded when a post page opens (so Play /
-  // Download stay clean). It is loaded only once this Related section scrolls
-  // into view, so clicks on the related posts below can trigger it.
-  useEffect(() => {
-    const el = sectionRef.current;
-    if (!el || typeof window === "undefined") return;
-
-    let done = false;
-    const load = () => {
-      if (done) return;
-      done = true;
-      void injectGlobalPopunderAds();
-    };
-
-    if (!("IntersectionObserver" in window)) {
-      load();
-      return;
-    }
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          load();
-          observer.disconnect();
-        }
-      },
-      { threshold: 0.1 }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
+  // The Popunder does NOT run on post pages at all: not on page open, and
+  // not from this Related Posts section either.
 
   return (
-    <section ref={sectionRef} className="mt-8">
+    <section className="mt-8">
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-xl sm:text-2xl font-bold flex items-center gap-2">
           <span className="w-1 h-6 rounded-full bg-gradient-to-b from-purple-500 to-pink-400" />
