@@ -107,6 +107,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         children: `(function(){try{var t=localStorage.getItem('neonflix:theme');var r=document.documentElement;r.classList.remove('light','dark');r.classList.add(t==='light'?'light':'dark');}catch(e){document.documentElement.classList.add('dark');}})();`,
       },
+      // Capture the browser's "install app" event as early as possible so the
+      // footer "Get the App" button can use it (it can fire before React loads).
+      {
+        children: `window.__anivoInstallPrompt=null;window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__anivoInstallPrompt=e;});window.addEventListener('appinstalled',function(){window.__anivoInstallPrompt=null;});`,
+      },
       // NOTE: the one-click/popunder ad tags used to live here as raw
       // <head>-level scripts, which meant they loaded on EVERY route
       // including /admin and /adminpanell (this __root head() is merged
