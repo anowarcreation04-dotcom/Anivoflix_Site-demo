@@ -163,9 +163,9 @@ function RootComponent() {
   const { pathname } = useRouterState({ select: (s) => s.location });
   const isAdminPage = pathname.startsWith("/adminpanell") || pathname.startsWith("/admin");
   
-  // Post pages (/$id and /movie/$id): the Popunder does NOT load on page open.
-  // It is loaded later by the "Related" section (YouMayLike) once it scrolls
-  // into view. The search page and all other public pages load it normally.
+  // Post pages (/$id and /movie/$id): the Popunder never loads there (neither
+  // on page open nor from the Related section). All other public pages load it
+  // normally.
   const isPostPage = useRouterState({
     select: (s) => s.matches.some((m) => m.routeId === "/$id" || m.routeId === "/movie/$id"),
   });
