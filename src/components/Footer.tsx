@@ -12,6 +12,12 @@ type InstallPromptEvent = Event & {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 };
 
+declare global {
+  interface Window {
+    __anivoInstallPrompt?: InstallPromptEvent | null;
+  }
+}
+
 let deferredInstallPrompt: InstallPromptEvent | null = null;
 
 if (typeof window !== "undefined") {
@@ -21,6 +27,7 @@ if (typeof window !== "undefined") {
   });
   window.addEventListener("appinstalled", () => {
     deferredInstallPrompt = null;
+    window.__anivoInstallPrompt = null;
   });
 }
 
@@ -99,10 +106,11 @@ export function Footer() {
       return;
     }
 
-    const promptEvent = deferredInstallPrompt;
+    const promptEvent = window.__anivoInstallPrompt ?? deferredInstallPrompt;
     if (promptEvent) {
       // The browser only allows one prompt() per event.
       deferredInstallPrompt = null;
+      window.__anivoInstallPrompt = null;
       try {
         await promptEvent.prompt();
         await promptEvent.userChoice;
