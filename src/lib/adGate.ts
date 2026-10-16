@@ -18,45 +18,20 @@ export function isPopunderLoaded(): boolean {
 }
 
 // ---------------------------------------------------------------------------
-// Two-network Popunder rotation (e.g. Adsterra + Monetag).
+// Two-network Popunder (e.g. Adsterra + Monetag), shown one after the other.
 //
-// Only ONE network's script is active at a time. The network "takes turns":
-//  - every ROTATE_MS (1 minute) the other network gets its turn on the next page load;
-//  - as soon as a popunder seems to have fired (the page goes to the background
-//    right after a tap), the turn passes to the other network, and (when
-//    SWITCH_ON_SAME_PAGE is true) the other network's script is also loaded on
-//    the current page so the visitor's next tap can show the other network.
+// The first network's script loads with the page. As soon as a popunder seems
+// to have fired (the page goes to the background right after a tap), the other
+// network's script is loaded on the same page, so the visitor's NEXT tap can
+// show the other network's ad. Only one network is active at a time at the
+// start, so two popunders never open on the same first tap.
 // A loaded ad script can't be unloaded, so set a frequency cap (e.g. once per
 // few minutes) inside each network's own dashboard so the first one does not
 // fire again right after the second one starts.
 // ---------------------------------------------------------------------------
-const POPUNDER_ROTATION_KEY = "anivoflix_popunder_rotation";
-const POPUNDER_ROTATE_MS = 60 * 1000; // network turn length (1 minute)
-const POPUNDER_SWITCH_ON_SAME_PAGE = true; // set to false for "next page load only"
-
-type PopunderRotation = { index: 0 | 1; since: number };
-
-function readPopunderRotation(): PopunderRotation | null {
-  try {
-    const raw = window.localStorage.getItem(POPUNDER_ROTATION_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if ((parsed?.index === 0 || parsed?.index === 1) && typeof parsed?.since === "number") {
-      return { index: parsed.index, since: parsed.since };
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return null;
-}
-
-function writePopunderRotation(state: PopunderRotation): void {
-  try {
-    window.localStorage.setItem(POPUNDER_ROTATION_KEY, JSON.stringify(state));
-  } catch {
-    // ignore storage errors
-  }
-}
+// true: each page load starts with a random network (fair split of impressions)
+// false: always start with "Popunder" (network 1), then "Popunder 2"
+const POPUNDER_RANDOM_FIRST = true;
 
 // Each placement is inserted as a real <script> node. This is important for
 // third-party ad code because script tags inside innerHTML do not run.
@@ -156,22 +131,12 @@ export async function injectGlobalPopunderAds(): Promise<() => void> {
     return () => {};
   }
 
-  // Two networks: pick whose turn it is, then watch for the ad being shown.
-  const now = Date.now();
-  let state = readPopunderRotation();
-  if (!state) {
-    state = { index: Math.random() < 0.5 ? 0 : 1, since: now };
-  } else if (now - state.since > POPUNDER_ROTATE_MS) {
-    state = { index: state.index === 0 ? 1 : 0, since: now };
-  }
-  writePopunderRotation(state);
-  loadPopunderCode(codes[state.index]);
-
-  watchForPopunderFire(() => {
-    const next: PopunderRotation = { index: state!.index === 0 ? 1 : 0, since: Date.now() };
-    writePopunderRotation(next);
-    if (POPUNDER_SWITCH_ON_SAME_PAGE) loadPopunderCode(codes[next.index]);
-  });
+  // Two networks: load one now, and the other right after the first one's ad
+  // has been shown.
+  const firstIndex = POPUNDER_RANDOM_FIRST && Math.random() < 0.5 ? 1 : 0;
+  const secondIndex = firstIndex === 0 ? 1 : 0;
+  loadPopunderCode(codes[firstIndex]);
+  watchForPopunderFire(() => loadPopunderCode(codes[secondIndex]));
 
   // Do not remove the third-party ad script during SPA route changes. Many
   // popunder providers register listeners/timers on window and removing the
