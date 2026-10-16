@@ -242,7 +242,6 @@ export function MoviePage() {
     gcTime: 1_200_000,
     refetchOnWindowFocus: false,
   });
-  const isEpisodeContent = ["Series", "Mini Drama", "Anime", "Serial", "TV Show"].includes(movie?.type);
   // Hide empty seasons from visitors. A season is visible only when it has at least
   // one episode with a playable or downloadable link.
   const seasons = (((movie as any)?.seasons || []) as any[])
@@ -251,6 +250,15 @@ export function MoviePage() {
     ))
     .slice()
     .sort((a: any, b: any) => (Number(a.season_number) || 0) - (Number(b.season_number) || 0));
+  // Series-like types always use seasons/episodes. A plain "Movie" post also
+  // gets the Season/Episode buttons as soon as the admin has added at least one
+  // season with a link; a Movie without seasons keeps the normal single player.
+  const isEpisodeContent =
+    ["Series", "Mini Drama", "Anime", "Serial", "TV Show"].includes(movie?.type) ||
+    (movie?.type === "Movie" && seasons.length > 0);
+  // On a Movie post the "episode" buttons are quality options (480p, 720p, 1080p...),
+  // so the wording says "Quality" instead of "Episode".
+  const isMovieQuality = movie?.type === "Movie";
   const [selectedSeasonId, setSelectedSeasonId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -689,10 +697,14 @@ export function MoviePage() {
             <div className="flex items-center justify-between gap-3 mb-3">
               <div>
                 <p className="text-[11px] sm:text-xs font-black uppercase tracking-[0.2em] text-white/85">
-                  {serverChoice === "telegram" ? "Telegram Episodes" : episodeAction === "play" ? "Episodes" : "Download Episodes"}
+                  {isMovieQuality
+                    ? (serverChoice === "telegram" ? "Telegram Quality" : episodeAction === "play" ? "Quality" : "Download Quality")
+                    : (serverChoice === "telegram" ? "Telegram Episodes" : episodeAction === "play" ? "Episodes" : "Download Episodes")}
                 </p>
                 <p className="text-[9px] sm:text-[10px] text-white/35 mt-1">
-                  {serverChoice === "telegram" ? "Select an episode to open its Telegram link." : episodeAction === "play" ? "Select an episode to start watching." : "Select an episode to download."}
+                  {isMovieQuality
+                    ? (serverChoice === "telegram" ? "Select a quality to open its Telegram link." : episodeAction === "play" ? "Select a quality to start watching." : "Select a quality to download.")
+                    : (serverChoice === "telegram" ? "Select an episode to open its Telegram link." : episodeAction === "play" ? "Select an episode to start watching." : "Select an episode to download.")}
                 </p>
               </div>
             </div>
@@ -713,7 +725,7 @@ export function MoviePage() {
                         ? "border-purple-300/70 bg-gradient-to-r from-purple-600/80 to-pink-500/80 text-white shadow-[0_0_22px_rgba(168,85,247,0.5)]"
                         : "border-white/10 bg-white/[0.045] text-white/70 hover:border-purple-400/60 hover:bg-purple-500/10 hover:text-white hover:shadow-[0_0_18px_rgba(168,85,247,0.3)]"
                     )}
-                    title={ep.title || `Episode ${label}`}
+                    title={ep.title || `${isMovieQuality ? "Quality" : "Episode"} ${label}`}
                   >
                     <span className="relative z-10">{label}</span>
                     <span className="absolute inset-x-2 bottom-0 h-px bg-gradient-to-r from-transparent via-fuchsia-400/70 to-transparent opacity-70" />
@@ -785,7 +797,10 @@ function Player({
   const servers = (movie as any)?.movie_servers || [];
   
   // Use episode URL if it's a series type and we have episodes
-  const isSeries = movie?.type && ["Series", "Mini Drama", "Anime", "Serial"].includes(movie.type);
+  const isSeries = movie?.type && (
+    ["Series", "Mini Drama", "Anime", "Serial"].includes(movie.type) ||
+    (movie.type === "Movie" && episodes.length > 0)
+  );
   const episode = episodes[currentEpisode];
   const rawSrc = (isSeries && episode) 
     ? episode.url 
@@ -876,7 +891,7 @@ function Player({
     <div className="relative w-full aspect-video bg-black overflow-hidden group">
       {!src ? (
         <div className="absolute inset-0 flex items-center justify-center text-white/50 text-sm px-6 text-center">
-          No video link found for this episode/server. Add one from the admin panel.
+          No video link found for this {movie?.type === "Movie" ? "quality" : "episode"}/server. Add one from the admin panel.
         </div>
       ) : embed ? (
         <iframe
