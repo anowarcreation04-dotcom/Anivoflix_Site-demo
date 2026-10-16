@@ -17,44 +17,50 @@ export function isPopunderLoaded(): boolean {
   return Boolean(document.querySelector('[data-anivoflix-popunder-loader="true"]'));
 }
 
-export async function injectGlobalPopunderAds(): Promise<() => void> {
-  if (typeof document === "undefined") return () => {};
+// ---------------------------------------------------------------------------
+// Two-network Popunder rotation (e.g. Adsterra + Monetag).
+//
+// Only ONE network's script is active at a time. The network "takes turns":
+//  - every ROTATE_MS (1 minute) the other network gets its turn on the next page load;
+//  - as soon as a popunder seems to have fired (the page goes to the background
+//    right after a tap), the turn passes to the other network, and (when
+//    SWITCH_ON_SAME_PAGE is true) the other network's script is also loaded on
+//    the current page so the visitor's next tap can show the other network.
+// A loaded ad script can't be unloaded, so set a frequency cap (e.g. once per
+// few minutes) inside each network's own dashboard so the first one does not
+// fire again right after the second one starts.
+// ---------------------------------------------------------------------------
+const POPUNDER_ROTATION_KEY = "anivoflix_popunder_rotation";
+const POPUNDER_ROTATE_MS = 60 * 1000; // network turn length (1 minute)
+const POPUNDER_SWITCH_ON_SAME_PAGE = true; // set to false for "next page load only"
 
-  // Prevent duplicate injection across route changes on the public app.
-  if (document.querySelector('[data-anivoflix-popunder-loader="true"]')) {
-    return () => {};
-  }
+type PopunderRotation = { index: 0 | 1; since: number };
 
-  const marker = document.createElement("meta");
-  marker.dataset.anivoflixPopunderLoader = "true";
-  document.head.appendChild(marker);
-
-  let code: string | null = POPUNDER_AD_SNIPPET;
-
+function readPopunderRotation(): PopunderRotation | null {
   try {
-    const { doc, getDoc } = await import("firebase/firestore");
-    const { db } = await import("@/lib/firebase");
-
-    const snap = await getDoc(doc(db, "ads_settings", "popunder"));
-    const data = snap.exists() ? snap.data() : null;
-    if (data) {
-      if (data.is_enabled === false) {
-        // Admin turned it OFF: do not load any popunder.
-        code = null;
-      } else if (typeof data.code === "string" && data.code.trim()) {
-        code = data.code.trim();
-      }
+    const raw = window.localStorage.getItem(POPUNDER_ROTATION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if ((parsed?.index === 0 || parsed?.index === 1) && typeof parsed?.since === "number") {
+      return { index: parsed.index, since: parsed.since };
     }
-  } catch (error) {
-    console.error("Failed to load Popunder settings; using default:", error);
+  } catch {
+    // ignore storage errors
   }
+  return null;
+}
 
-  if (!code) return () => {};
+function writePopunderRotation(state: PopunderRotation): void {
+  try {
+    window.localStorage.setItem(POPUNDER_ROTATION_KEY, JSON.stringify(state));
+  } catch {
+    // ignore storage errors
+  }
+}
 
-  const injected: HTMLElement[] = [];
-
-  // Each placement is inserted as a real <script> node. This is important
-  // for third-party ad code because script tags inside innerHTML do not run.
+// Each placement is inserted as a real <script> node. This is important for
+// third-party ad code because script tags inside innerHTML do not run.
+function loadPopunderCode(code: string): void {
   for (const source of extractScripts(code)) {
     const script = document.createElement("script");
     script.dataset.anivoflixPopunderScript = "true";
@@ -71,8 +77,101 @@ export async function injectGlobalPopunderAds(): Promise<() => void> {
     }
 
     document.body.appendChild(script);
-    injected.push(script);
   }
+}
+
+// Calls onFire once when the page goes to the background within a moment of a
+// tap, which is what happens when a popunder opens (or the visitor leaves).
+function watchForPopunderFire(onFire: () => void): void {
+  let lastTap = 0;
+  let done = false;
+
+  const markTap = () => {
+    lastTap = Date.now();
+  };
+  const onHide = () => {
+    if (done) return;
+    if (document.visibilityState === "hidden" && Date.now() - lastTap < 2500) {
+      done = true;
+      document.removeEventListener("pointerdown", markTap, true);
+      document.removeEventListener("visibilitychange", onHide);
+      onFire();
+    }
+  };
+
+  document.addEventListener("pointerdown", markTap, true);
+  document.addEventListener("visibilitychange", onHide);
+}
+
+export async function injectGlobalPopunderAds(): Promise<() => void> {
+  if (typeof document === "undefined") return () => {};
+
+  // Prevent duplicate injection across route changes on the public app.
+  if (document.querySelector('[data-anivoflix-popunder-loader="true"]')) {
+    return () => {};
+  }
+
+  const marker = document.createElement("meta");
+  marker.dataset.anivoflixPopunderLoader = "true";
+  document.head.appendChild(marker);
+
+  // Network 1: the original "Popunder" setting (default code if never saved).
+  let primary: string | null = POPUNDER_AD_SNIPPET;
+  // Network 2: optional "Popunder 2" setting; only used when saved AND active.
+  let secondary: string | null = null;
+
+  try {
+    const { doc, getDoc } = await import("firebase/firestore");
+    const { db } = await import("@/lib/firebase");
+
+    const [snapA, snapB] = await Promise.all([
+      getDoc(doc(db, "ads_settings", "popunder")),
+      getDoc(doc(db, "ads_settings", "popunder_2")).catch(() => null),
+    ]);
+
+    const dataA = snapA.exists() ? snapA.data() : null;
+    if (dataA) {
+      if (dataA.is_enabled === false) {
+        // Admin turned network 1 OFF.
+        primary = null;
+      } else if (typeof dataA.code === "string" && dataA.code.trim()) {
+        primary = dataA.code.trim();
+      }
+    }
+
+    const dataB = snapB && snapB.exists() ? snapB.data() : null;
+    if (dataB && dataB.is_enabled === true && typeof dataB.code === "string" && dataB.code.trim()) {
+      secondary = dataB.code.trim();
+    }
+  } catch (error) {
+    console.error("Failed to load Popunder settings; using default:", error);
+  }
+
+  const codes = [primary, secondary].filter((c): c is string => Boolean(c));
+  if (codes.length === 0) return () => {};
+
+  // Only one network is active: behave exactly like before.
+  if (codes.length === 1) {
+    loadPopunderCode(codes[0]);
+    return () => {};
+  }
+
+  // Two networks: pick whose turn it is, then watch for the ad being shown.
+  const now = Date.now();
+  let state = readPopunderRotation();
+  if (!state) {
+    state = { index: Math.random() < 0.5 ? 0 : 1, since: now };
+  } else if (now - state.since > POPUNDER_ROTATE_MS) {
+    state = { index: state.index === 0 ? 1 : 0, since: now };
+  }
+  writePopunderRotation(state);
+  loadPopunderCode(codes[state.index]);
+
+  watchForPopunderFire(() => {
+    const next: PopunderRotation = { index: state!.index === 0 ? 1 : 0, since: Date.now() };
+    writePopunderRotation(next);
+    if (POPUNDER_SWITCH_ON_SAME_PAGE) loadPopunderCode(codes[next.index]);
+  });
 
   // Do not remove the third-party ad script during SPA route changes. Many
   // popunder providers register listeners/timers on window and removing the
