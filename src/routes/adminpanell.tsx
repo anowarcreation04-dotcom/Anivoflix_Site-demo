@@ -833,9 +833,14 @@ export function AdminContent() {
                 />
                 <AdSettingCard 
                   title="Popunder" 
-                  description="Global invisible injection" 
+                  description="Network 1 (rotates with Popunder 2)" 
                   adKey="popunder" 
                   defaultCode={'<script src="https://pl28801838.profitableratecpmnetwork.com/0b/99/08/0b9908b59a350225fca21e5960cf3409.js"></script>'}
+                />
+                <AdSettingCard 
+                  title="Popunder 2" 
+                  description="Network 2 (optional): paste code, Save, then switch ACTIVE" 
+                  adKey="popunder_2" 
                 />
                 <AdSettingCard 
                   title="Direct Link (Player)" 
