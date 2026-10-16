@@ -306,12 +306,20 @@ export function AdminContent() {
         await batch.commit();
       }
 
-      // Season/Episode management. Movies never use this system.
+      // Season/Episode management. Series-like types always use it. A "Movie"
+      // can optionally use it too: a new Movie only gets seasons when the admin
+      // added some; an existing Movie is re-synced so removed seasons are deleted.
       const episodeTypes = ["Series", "Mini Drama", "Anime", "Serial", "TV Show"];
-      if (episodeTypes.includes(movieData.type) && (subcollectionsLoaded || !d.id)) {
+      const isMovieType = movieData.type === "Movie";
+      const syncSeasons =
+        episodeTypes.includes(movieData.type) ||
+        (isMovieType && (seasonsData.length > 0 || Boolean(d.id)));
+      if (syncSeasons && (subcollectionsLoaded || !d.id)) {
         const seasonsRef = collection(db, `movies/${movieId}/seasons`);
         const draftSeasons = seasonsData.length > 0
           ? seasonsData
+          : isMovieType
+          ? []
           : [{
               id: undefined,
               season_number: 1,
@@ -992,14 +1000,14 @@ export function AdminContent() {
               </div>
             </div>
 
-            {(["Series", "Mini Drama", "Anime", "Serial", "TV Show"].includes(movieDialog.draft.type)) && (
+            {(["Movie", "Series", "Mini Drama", "Anime", "Serial", "TV Show"].includes(movieDialog.draft.type)) && (
               <div className="space-y-4 pt-4 border-t border-white/10">
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <h3 className="font-bold flex items-center gap-2 text-purple-400 text-sm">
-                      <PlayCircle size={16} /> Seasons & Episodes
+                      <PlayCircle size={16} /> {movieDialog.draft.type === "Movie" ? "Seasons & Quality" : "Seasons & Episodes"}
                     </h3>
-                    <p className="text-[9px] text-white/35 mt-1">Add a season first, then manage that season's Player and Download episode links separately.</p>
+                    <p className="text-[9px] text-white/35 mt-1">{movieDialog.draft.type === "Movie" ? "Add a season first, then manage that season's Player and Download quality links separately." : "Add a season first, then manage that season's Player and Download episode links separately."}</p>
                   </div>
                   <Button
                     variant="outline"
@@ -1105,7 +1113,7 @@ export function AdminContent() {
 
                       <div className="flex items-center justify-between">
                         <p className="text-[10px] text-white/45 uppercase font-bold tracking-widest">
-                          {current.title || "Season"} — Episodes
+                          {current.title || "Season"} — {movieDialog.draft.type === "Movie" ? "Quality" : "Episodes"}
                         </p>
                         <Button
                           variant="outline"
@@ -1116,11 +1124,11 @@ export function AdminContent() {
                               Math.max(max, getEpisodeEndNumber(ep?.episode_number, index + 1)), 0) + 1;
                             updateCurrentSeason([
                               ...currentEpisodes,
-                              { episode_number: String(nextNumber), title: `Episode ${nextNumber}`, url: "", download_url: "", telegram_url: "" }
+                              { episode_number: String(nextNumber), title: `${movieDialog.draft.type === "Movie" ? "Quality" : "Episode"} ${nextNumber}`, url: "", download_url: "", telegram_url: "" }
                             ]);
                           }}
                         >
-                          <Plus size={14} className="mr-1" /> Add Episode
+                          <Plus size={14} className="mr-1" /> {movieDialog.draft.type === "Movie" ? "Add Quality" : "Add Episode"}
                         </Button>
                       </div>
 
@@ -1128,7 +1136,7 @@ export function AdminContent() {
                         <div key={ep.id || idx} className="p-3 bg-white/5 rounded-xl border border-white/5 space-y-2 relative">
                           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-2 pr-8">
                             <div className="space-y-1">
-                              <Label className="text-[10px] text-white/40 uppercase font-bold">Episode</Label>
+                              <Label className="text-[10px] text-white/40 uppercase font-bold">{movieDialog.draft.type === "Movie" ? "Quality" : "Episode"}</Label>
                               <Input
                                 value={ep.episode_number ?? String(idx + 1)}
                                 onChange={e => {
@@ -1203,7 +1211,7 @@ export function AdminContent() {
                       ))}
                       {currentEpisodes.length === 0 && (
                         <p className="text-center py-4 text-white/20 text-[11px] italic border border-dashed border-white/5 rounded-xl">
-                          No episodes added to this season yet.
+                          {movieDialog.draft.type === "Movie" ? "No quality options added to this season yet." : "No episodes added to this season yet."}
                         </p>
                       )}
                     </div>
