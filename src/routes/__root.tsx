@@ -86,6 +86,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "AnivoFlix — Stream Movies in the Neon Age" },
       { name: "description", content: "Discover, watch and collect cinematic experiences on AnivoFlix. Cyberpunk-styled streaming built for the future." },
+      { name: "theme-color", content: "#0d0e12" },
       { property: "og:site_name", content: "AnivoFlix" },
       { property: "og:title", content: "AnivoFlix — Stream Movies in the Neon Age" },
       { property: "og:description", content: "Discover, watch and collect cinematic experiences on AnivoFlix. Cyberpunk-styled streaming built for the future." },
@@ -102,6 +103,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" },
       { rel: "stylesheet", href: appCss },
       { rel: "icon", href: "/favicon.ico?v=2", type: "image/x-icon" },
+      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "apple-touch-icon", href: "/icons/icon-192.png" },
     ],
     scripts: [
       {
