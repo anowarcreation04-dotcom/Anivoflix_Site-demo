@@ -115,6 +115,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         children: `window.__anivoInstallPrompt=null;window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__anivoInstallPrompt=e;});window.addEventListener('appinstalled',function(){window.__anivoInstallPrompt=null;});`,
       },
+      // Register the service worker so every browser treats the site as an installable app.
+      {
+        children: `if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){});});}`,
+      },
       // NOTE: the one-click/popunder ad tags used to live here as raw
       // <head>-level scripts, which meant they loaded on EVERY route
       // including /admin and /adminpanell (this __root head() is merged
