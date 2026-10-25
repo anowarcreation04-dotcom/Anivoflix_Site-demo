@@ -1,74 +1,9 @@
-import { Facebook, Send, MessageCircle, Smartphone, X } from "lucide-react";
-import { useEffect, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { Facebook, Send, MessageCircle, X } from "lucide-react";
+import { useEffect, useState } from "react";
 import { doc, getDoc } from "firebase/firestore";
 import anivoflixLogo from "@/assets/anivoflix-logo.svg";
 import { db } from "@/lib/firebase";
 
-// Browser "install app" (PWA) support. Chrome / Edge / Samsung Internet / Opera
-// on Android and desktop fire `beforeinstallprompt`; we keep the event so the
-// "Get the App" button can open the browser's own install dialog directly.
-type InstallPromptEvent = Event & {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
-};
-
-declare global {
-  interface Window {
-    __anivoInstallPrompt?: InstallPromptEvent | null;
-  }
-}
-
-let deferredInstallPrompt: InstallPromptEvent | null = null;
-
-if (typeof window !== "undefined") {
-  window.addEventListener("beforeinstallprompt", (e) => {
-    e.preventDefault();
-    deferredInstallPrompt = e as InstallPromptEvent;
-  });
-  window.addEventListener("appinstalled", () => {
-    deferredInstallPrompt = null;
-    window.__anivoInstallPrompt = null;
-  });
-}
-
-function isStandaloneApp(): boolean {
-  if (typeof window === "undefined") return false;
-  return (
-    window.matchMedia?.("(display-mode: standalone)").matches ||
-    (window.navigator as Navigator & { standalone?: boolean }).standalone === true
-  );
-}
-
-function getInstallHelp(): { title: string; steps: string[] } {
-  const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
-  const isIOS = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && typeof document !== "undefined" && "ontouchend" in document);
-  const isFirefox = /Firefox|FxiOS/.test(ua);
-
-  if (isIOS) {
-    return {
-      title: "Install on iPhone / iPad",
-      steps: [
-        "Open this site in Safari.",
-        "Tap the Share button.",
-        'Choose "Add to Home Screen", then tap Add.',
-      ],
-    };
-  }
-  if (isFirefox) {
-    return {
-      title: "Install in Firefox",
-      steps: ["Tap the browser menu (⋮).", 'Choose "Install" or "Add to Home screen".'],
-    };
-  }
-  return {
-    title: "Install the app",
-    steps: [
-      "Tap the browser menu (⋮).",
-      'Choose "Install app" or "Add to Home screen".',
-      "If you don't see it, open this site in Chrome and try again.",
-    ],
-  };
-}
 const DEFAULT_SOCIALS = {
   facebook: "https://facebook.com/groups/DramaWorldBD",
   telegram: "https://t.me/addlist/U6W7xf_GYgMyMThl",
@@ -96,35 +31,6 @@ export function Footer() {
   const [links, setLinks] = useState(DEFAULT_SOCIALS);
   const [footerContent, setFooterContent] = useState(DEFAULT_FOOTER_CONTENT);
   const [activePage, setActivePage] = useState<FooterKey | null>(null);
-  const [installHelp, setInstallHelp] = useState<{ title: string; steps: string[] } | null>(null);
-
-  const handleGetApp = async (e: ReactMouseEvent<HTMLAnchorElement>) => {
-    e.preventDefault();
-
-    if (isStandaloneApp()) {
-      setInstallHelp({ title: "App already installed", steps: ["You are already using the AnivoFlix app."] });
-      return;
-    }
-
-    const promptEvent = window.__anivoInstallPrompt ?? deferredInstallPrompt;
-    if (promptEvent) {
-      // The browser only allows one prompt() per event.
-      deferredInstallPrompt = null;
-      window.__anivoInstallPrompt = null;
-      try {
-        await promptEvent.prompt();
-        await promptEvent.userChoice;
-      } catch (error) {
-        console.error("Install prompt failed", error);
-        setInstallHelp(getInstallHelp());
-      }
-      return;
-    }
-
-    // Browser doesn't offer the install prompt (iOS Safari, Firefox, or the
-    // prompt isn't available right now): show short manual steps instead.
-    setInstallHelp(getInstallHelp());
-  };
 
   useEffect(() => {
     let active = true;
@@ -187,10 +93,6 @@ export function Footer() {
             ))}
           </div>
 
-          <a href="#app-download" onClick={handleGetApp} className="mt-3 inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm font-bold uppercase tracking-wider text-white bg-gradient-to-r from-purple-600 to-pink-500 shadow-[0_0_30px_rgba(168,85,247,0.45)] hover:shadow-[0_0_45px_rgba(236,72,153,0.6)] hover:-translate-y-0.5 transition-all">
-            <Smartphone className="h-4 w-4" /> Get the App
-          </a>
-
           <p className="font-display font-medium leading-snug tracking-tight max-w-2xl mt-4 text-sm sm:text-base md:text-lg text-white/80">
             Stream your favorite movies &amp; series.<br />
             Pick up where you left off, anytime.<br />
@@ -208,24 +110,6 @@ export function Footer() {
           <p className="text-[11px] text-white/40 mt-2 uppercase tracking-widest">© {new Date().getFullYear()} AnivoFlix — All rights reserved</p>
         </div>
       </footer>
-
-      {installHelp && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 px-4 py-6 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={installHelp.title}>
-          <div className="w-full max-w-md overflow-hidden rounded-2xl border border-white/10 bg-[#111] shadow-2xl">
-            <div className="flex items-center justify-between gap-4 border-b border-white/10 px-5 py-4">
-              <h2 className="text-lg font-bold tracking-wider text-white">{installHelp.title}</h2>
-              <button type="button" onClick={() => setInstallHelp(null)} aria-label="Close" className="rounded-lg p-2 text-white/60 hover:bg-white/10 hover:text-white">
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <ol className="list-decimal space-y-2 px-8 py-6 text-sm leading-6 text-white/75">
-              {installHelp.steps.map((step) => (
-                <li key={step}>{step}</li>
-              ))}
-            </ol>
-          </div>
-        </div>
-      )}
 
       {activePage && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 px-4 py-6 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={activePage}>
