@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Megaphone, ExternalLink, Sparkles, X } from "lucide-react";
 import { fetchNotices } from "@/lib/notices";
@@ -6,25 +6,13 @@ import { fetchNotices } from "@/lib/notices";
 const HEAD_FONT = { fontFamily: "'Baloo Da 2', 'Hind Siliguri', 'Noto Sans Bengali', sans-serif" } as const;
 const BODY_FONT = { fontFamily: "'Hind Siliguri', 'Noto Sans Bengali', sans-serif" } as const;
 
-const DISMISS_KEY = "anivoflix_notice_dismissed";
-
-function signatureOf(headline: string, items: { id: string; title: string; text: string; link_url: string }[]) {
-  const raw = JSON.stringify([headline, items.map((i) => [i.id, i.title, i.text, i.link_url])]);
-  let h = 0;
-  for (let i = 0; i < raw.length; i++) h = (h * 31 + raw.charCodeAt(i)) | 0;
-  return String(h);
-}
+// Lives only in memory: it resets on every fresh visit or page reload, so the
+// notice shows again each time someone enters the site. It only stays closed
+// while the visitor keeps browsing inside the same open session.
+let dismissedThisVisit = false;
 
 export function NoticeBoard() {
-  const [dismissedSig, setDismissedSig] = useState<string | null>(null);
-
-  useEffect(() => {
-    try {
-      setDismissedSig(window.localStorage.getItem(DISMISS_KEY));
-    } catch {
-      // Ignore storage access issues (e.g. private browsing).
-    }
-  }, []);
+  const [dismissed, setDismissed] = useState(dismissedThisVisit);
 
   const { data } = useQuery({
     queryKey: ["site", "notices"],
@@ -37,16 +25,11 @@ export function NoticeBoard() {
   const items = data.items.filter((i) => i.is_active && (i.title.trim() || i.text.trim()));
   if (items.length === 0) return null;
 
-  const signature = signatureOf(data.headline, items);
-  if (dismissedSig === signature) return null;
+  if (dismissed) return null;
 
   const dismiss = () => {
-    setDismissedSig(signature);
-    try {
-      window.localStorage.setItem(DISMISS_KEY, signature);
-    } catch {
-      // Ignore storage access issues.
-    }
+    dismissedThisVisit = true;
+    setDismissed(true);
   };
 
   return (
