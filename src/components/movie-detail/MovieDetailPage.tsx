@@ -1,3 +1,4 @@
+import { DescriptionBox } from "./DescriptionBox";
 import { useParams, useRouter, useLoaderData } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -572,11 +573,7 @@ export function MoviePage() {
                 )}
               </div>
 
-              {movie.description && (
-                <p className="mt-4 text-sm sm:text-base text-white/80 leading-relaxed max-w-2xl">
-                  {movie.description}
-                </p>
-              )}
+              {movie.description && <DescriptionBox text={movie.description} />}
 
               {/* Primary CTAs */}
               <div className="mt-6 flex flex-wrap gap-3">
