@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
-import { DEFAULT_NOTICES, fetchNotices, saveNotices, setNoticesEnabled, type NoticeItem, type NoticeSettings } from "@/lib/notices";
+import { DEFAULT_NOTICES, fetchNotices, saveNotices, setNoticesEnabled, DEFAULT_DESCRIPTION_HEADING, fetchDescriptionHeading, saveDescriptionHeading, type NoticeItem, type NoticeSettings } from "@/lib/notices";
 
 const newItem = (): NoticeItem => ({
   id: `n_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -23,6 +23,26 @@ export function NoticeManager() {
   const [settings, setSettings] = useState<NoticeSettings>(DEFAULT_NOTICES);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [descHeading, setDescHeading] = useState(DEFAULT_DESCRIPTION_HEADING);
+  const [descSaving, setDescSaving] = useState(false);
+
+  useEffect(() => {
+    fetchDescriptionHeading().then(setDescHeading);
+  }, []);
+
+  const saveDescHeading = async () => {
+    setDescSaving(true);
+    try {
+      await saveDescriptionHeading(descHeading);
+      await qc.invalidateQueries({ queryKey: ["site", "description-heading"] });
+      toast.success("Post note heading saved");
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to save heading");
+    } finally {
+      setDescSaving(false);
+    }
+  };
 
   useEffect(() => {
     fetchNotices().then((s) => {
@@ -127,6 +147,20 @@ export function NoticeManager() {
       <Button disabled={loading || saving} onClick={save} className="w-full bg-white text-black hover:bg-white/90 font-bold">
         {saving ? "Saving..." : "Save Notices"}
       </Button>
+
+      <div className="p-5 bg-white/5 border border-white/10 rounded-2xl space-y-4">
+        <div>
+          <h2 className="text-lg font-bold">Post Description Box</h2>
+          <p className="text-xs text-white/40 mt-1">প্রতিটি পোস্টের ডিসক্রিপশন বক্সের উপরের হেডিং (যেমন: নোট, গল্প, সারসংক্ষেপ)।</p>
+        </div>
+        <div className="space-y-2">
+          <Label className="text-xs text-white/60">Heading</Label>
+          <Input value={descHeading} onChange={(e) => setDescHeading(e.target.value)} placeholder="নোট" className="bg-black/30 border-white/10 h-10 text-xs" />
+        </div>
+        <Button disabled={descSaving} onClick={saveDescHeading} className="w-full bg-white text-black hover:bg-white/90 font-bold">
+          {descSaving ? "Saving..." : "Save Heading"}
+        </Button>
+      </div>
     </div>
   );
 }
