@@ -3,6 +3,9 @@ import { useQuery } from "@tanstack/react-query";
 import { Megaphone, ExternalLink, Sparkles, X } from "lucide-react";
 import { fetchNotices } from "@/lib/notices";
 
+const HEAD_FONT = { fontFamily: "'Baloo Da 2', 'Hind Siliguri', 'Noto Sans Bengali', sans-serif" } as const;
+const BODY_FONT = { fontFamily: "'Hind Siliguri', 'Noto Sans Bengali', sans-serif" } as const;
+
 const DISMISS_KEY = "anivoflix_notice_dismissed";
 
 function signatureOf(headline: string, items: { id: string; title: string; text: string; link_url: string }[]) {
@@ -70,7 +73,7 @@ export function NoticeBoard() {
             </span>
           </div>
           <div className="min-w-0">
-            <h2 className="bg-gradient-to-r from-white via-purple-200 to-pink-300 bg-clip-text text-lg sm:text-2xl font-black leading-tight tracking-tight text-transparent break-words">
+            <h2 style={HEAD_FONT} className="bg-gradient-to-r from-white via-purple-200 to-pink-300 bg-clip-text text-2xl sm:text-3xl font-extrabold leading-tight tracking-normal text-transparent break-words">
               {data.headline}
             </h2>
             <div className="mt-1 h-0.5 w-12 rounded-full bg-gradient-to-r from-purple-500 to-pink-400" />
@@ -88,22 +91,23 @@ export function NoticeBoard() {
               </span>
               <div className="min-w-0 flex-1 space-y-1.5">
                 {n.title.trim() && (
-                  <p className="flex items-start gap-1.5 text-[15px] sm:text-base font-extrabold leading-snug text-white break-words">
-                    <Sparkles size={14} className="mt-1 shrink-0 text-pink-400" />
+                  <p style={HEAD_FONT} className="flex items-start gap-1.5 text-[17px] sm:text-xl font-bold leading-tight tracking-normal text-white break-words">
+                    <Sparkles size={15} className="mt-1.5 shrink-0 text-pink-400" />
                     <span>{n.title}</span>
                   </p>
                 )}
                 {n.text.trim() && (
-                  <p className="text-[13px] sm:text-sm leading-relaxed text-white/70 whitespace-pre-line break-words">
+                  <p style={BODY_FONT} className="text-[15px] sm:text-base font-medium leading-[1.75] tracking-normal text-white/75 whitespace-pre-line break-words">
                     {n.text}
                   </p>
                 )}
                 {n.link_url.trim() && (
                   <a
+                    style={BODY_FONT}
                     href={n.link_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-purple-600 to-pink-600 px-4 py-1.5 text-xs font-bold text-white shadow-md shadow-pink-600/25 transition hover:scale-[1.03] hover:opacity-95 active:scale-95"
+                    className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-purple-600 to-pink-600 px-4 py-1.5 text-[13px] font-bold text-white shadow-md shadow-pink-600/25 transition hover:scale-[1.03] hover:opacity-95 active:scale-95"
                   >
                     {n.link_label.trim() || "বিস্তারিত দেখুন"}
                     <ExternalLink size={12} />
