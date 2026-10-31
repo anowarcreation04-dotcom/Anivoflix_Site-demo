@@ -59,3 +59,24 @@ export async function saveNotices(settings: NoticeSettings) {
 export async function setNoticesEnabled(is_enabled: boolean) {
   await setDoc(doc(db, ...NOTICE_DOC), { is_enabled, updated_at: serverTimestamp() }, { merge: true });
 }
+
+export const DEFAULT_DESCRIPTION_HEADING = "নোট";
+
+export async function fetchDescriptionHeading(): Promise<string> {
+  try {
+    const snap = await getDoc(doc(db, "site_settings", "description_box"));
+    const h = snap.exists() ? snap.data().heading : null;
+    return typeof h === "string" && h.trim() ? h.trim() : DEFAULT_DESCRIPTION_HEADING;
+  } catch (error) {
+    console.error("Failed to load description heading:", error);
+    return DEFAULT_DESCRIPTION_HEADING;
+  }
+}
+
+export async function saveDescriptionHeading(heading: string) {
+  await setDoc(
+    doc(db, "site_settings", "description_box"),
+    { heading: heading.trim() || DEFAULT_DESCRIPTION_HEADING, updated_at: serverTimestamp() },
+    { merge: true },
+  );
+}
