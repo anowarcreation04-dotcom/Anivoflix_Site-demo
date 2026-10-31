@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Header } from "@/components/Header";
 import { MovieCard, MovieRow } from "@/components/MovieCard";
+import { NoticeBoard } from "@/components/NoticeBoard";
 import { HeroSlider } from "@/components/HeroSlider";
 import { ContinueWatchingRow, TopWatchRow } from "@/components/HomeRows";
 import { fetchMovies } from "@/lib/movies";
@@ -82,6 +83,7 @@ function Home_() {
     <div className="min-h-screen bg-background text-foreground flex flex-col pb-20 md:pb-0">
       <DownloadTutorialPopup />
       <Header />
+      <NoticeBoard />
 
       {homeLoading ? (
         <div className="w-full h-[240px] sm:h-[340px] md:h-[400px] lg:h-[460px] bg-white/5 relative flex items-center justify-center">
