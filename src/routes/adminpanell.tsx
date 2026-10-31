@@ -28,6 +28,7 @@ import {
 } from "firebase/firestore";
 
 import { fetchMovies, GENRES, LANGUAGES, type Movie, type ContentType, movieCache, moviesListCache } from "@/lib/movies";
+import { NoticeManager } from "@/components/NoticeManager";
 import { fetchAds, saveAd, type AdSetting } from "@/lib/ads";
 
 import { toast } from "sonner";
@@ -37,7 +38,7 @@ export const Route = createFileRoute("/adminpanell")({
   component: AdminContent,
 });
 
-type Tab = "dashboard" | "movies" | "series" | "anime" | "tv-shows" | "mini-drama" | "serial" | "stars" | "categories" | "settings" | "ads";
+type Tab = "dashboard" | "movies" | "series" | "anime" | "tv-shows" | "mini-drama" | "serial" | "stars" | "categories" | "settings" | "ads" | "notices";
 
 // Public site domain used to build shareable links for posts.
 const SITE_URL = "https://anivoflix.com";
@@ -490,6 +491,7 @@ export function AdminContent() {
               <NavItem active={activeTab === "mini-drama"} icon={<PlayCircle size={14} />} label="Mini Drama" onClick={() => { setActiveTab("mini-drama"); setIsSidebarOpen(false); }} />
               <NavItem active={activeTab === "categories"} icon={<Tag size={14} />} label="Categories" onClick={() => { setActiveTab("categories"); setIsSidebarOpen(false); }} />
               <NavItem active={activeTab === "settings"} icon={<Settings size={14} />} label="Site Settings" onClick={() => { setActiveTab("settings"); setIsSidebarOpen(false); }} />
+              <NavItem active={activeTab === "notices"} icon={<Megaphone size={14} />} label="Notices" onClick={() => { setActiveTab("notices"); setIsSidebarOpen(false); }} />
               <NavItem active={activeTab === "ads"} icon={<Megaphone size={14} />} label="Ads Management" onClick={() => { setActiveTab("ads"); setIsSidebarOpen(false); }} />
             </nav>
 
@@ -517,7 +519,7 @@ export function AdminContent() {
               </div>
             </div>
             
-            {activeTab !== "dashboard" && activeTab !== "categories" && activeTab !== "settings" && activeTab !== "ads" && (
+            {activeTab !== "dashboard" && activeTab !== "categories" && activeTab !== "settings" && activeTab !== "ads" && activeTab !== "notices" && (
               <div className="flex items-center gap-2">
                 <Button 
                   onClick={() => {
@@ -812,6 +814,8 @@ export function AdminContent() {
               </div>
             </div>
           )}
+
+          {activeTab === "notices" && <NoticeManager />}
 
           {activeTab === "ads" && (
             <div className="space-y-6">
