@@ -2,7 +2,7 @@ import { DescriptionBox } from "./DescriptionBox";
 import { useParams, useRouter, useLoaderData } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { Star, Bookmark, BookmarkCheck, RotateCcw, Share2, Play, Download, ArrowLeft, Server } from "lucide-react";
+import { Star, Bookmark, BookmarkCheck, RotateCcw, Share2, Play, Download, ArrowLeft, Server, Smartphone, Minimize } from "lucide-react";
 import { Header } from "@/components/Header";
 import { MovieCard } from "@/components/MovieCard";
 import { fetchMovie, fetchMovies, incrementMovieView, subscribeToMovie } from "@/lib/movies";
@@ -742,6 +742,53 @@ function Player({
 
   const ref = useRef<HTMLVideoElement>(null);
   const lastSaved = useRef(0);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [isFs, setIsFs] = useState(false);
+
+  // Keep the button label in sync, and release the landscape lock whenever
+  // fullscreen ends (including via the phone's back button).
+  useEffect(() => {
+    const onChange = () => {
+      const d = document as any;
+      const active = Boolean(d.fullscreenElement || d.webkitFullscreenElement);
+      setIsFs(active);
+      if (!active) {
+        try { (screen.orientation as any)?.unlock?.(); } catch { /* not supported */ }
+      }
+    };
+    document.addEventListener("fullscreenchange", onChange);
+    document.addEventListener("webkitfullscreenchange", onChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", onChange);
+      document.removeEventListener("webkitfullscreenchange", onChange);
+    };
+  }, []);
+
+  // Fullscreen the whole player box and ask the phone to turn sideways.
+  // The landscape lock works on Android Chrome; iPhone Safari ignores it
+  // (the player still goes fullscreen there).
+  const toggleRotateFullscreen = async () => {
+    const el = wrapRef.current as any;
+    const d = document as any;
+    if (!el) return;
+    try {
+      if (d.fullscreenElement || d.webkitFullscreenElement) {
+        try { (screen.orientation as any)?.unlock?.(); } catch { /* not supported */ }
+        if (d.exitFullscreen) await d.exitFullscreen();
+        else if (d.webkitExitFullscreen) d.webkitExitFullscreen();
+        return;
+      }
+      if (el.requestFullscreen) await el.requestFullscreen();
+      else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+      else {
+        toast.error("এই ব্রাউজারে ফুলস্ক্রিন সাপোর্ট নেই");
+        return;
+      }
+      try { await (screen.orientation as any)?.lock?.("landscape"); } catch { /* not supported, stays as is */ }
+    } catch (e) {
+      console.error("Fullscreen failed:", e);
+    }
+  };
   const [currentServer, setCurrentServer] = useState(0);
 
   const servers = (movie as any)?.movie_servers || [];
@@ -838,7 +885,7 @@ function Player({
     : null;
 
   return (
-    <div className="relative w-full aspect-video bg-black overflow-hidden group">
+    <div ref={wrapRef} className="relative w-full aspect-video bg-black overflow-hidden group">
       {!src ? (
         <div className="absolute inset-0 flex items-center justify-center text-white/50 text-sm px-6 text-center">
           No video link found for this {movie?.type === "Movie" ? "quality" : "episode"}/server. Add one from the admin panel.
@@ -866,6 +913,19 @@ function Player({
       )}
       
 
+
+      {/* Fullscreen + rotate button for embedded (iframe) players */}
+      {embed && src && (
+        <button
+          type="button"
+          onClick={toggleRotateFullscreen}
+          aria-label={isFs ? "Exit fullscreen" : "Fullscreen and rotate"}
+          className="absolute right-2 bottom-12 z-20 inline-flex items-center gap-1.5 rounded-lg bg-purple-600/90 hover:bg-purple-500 active:scale-95 px-2.5 py-1.5 text-[11px] font-bold text-white border border-white/15 transition-all"
+        >
+          {isFs ? <Minimize className="w-4 h-4" /> : <Smartphone className="w-4 h-4 -rotate-90" />}
+          {isFs ? "ছোট করো" : "ঘোরাও"}
+        </button>
+      )}
 
       {/* Server Switcher */}
       {servers.length > 1 && !isSeries && (
