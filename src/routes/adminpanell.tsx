@@ -68,6 +68,19 @@ function buildShareLink(m: Movie, domain: string = DEFAULT_SITE_URL) {
   return url.toString();
 }
 
+// Turns a pasted block of links (one per line) into a clean list.
+// A line with a http(s) URL keeps just that URL; anything else is kept as typed.
+function parseBulkLinks(text: string): string[] {
+  return (text || "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const m = line.match(/https?:\/\/[^\s"'<>]+/i);
+      return m ? m[0] : line;
+    });
+}
+
 export function AdminContent() {
   const [activeTab, setActiveTab] = useState<Tab>("dashboard");
   const [searchQuery, setSearchQuery] = useState("");
@@ -93,6 +106,8 @@ export function AdminContent() {
   const [autoDescription, setAutoDescription] = useState("");
   const [autoDescriptionLoading, setAutoDescriptionLoading] = useState(true);
   const [cleaningTelegram, setCleaningTelegram] = useState(false);
+  const [bulkPlay, setBulkPlay] = useState("");
+  const [bulkDownload, setBulkDownload] = useState("");
 
   useEffect(() => {
     const loadShareDomain = async () => {
@@ -231,7 +246,6 @@ export function AdminContent() {
       description: "", 
       poster_url: "", 
       backdrop_url: "",
-      banner_url: "",
       video_url: "", 
       download_url: "",
       genre: "Action", 
@@ -294,6 +308,12 @@ export function AdminContent() {
     staleTime: 0, // Always get fresh data in admin panel
   });
 
+  // Clear the bulk boxes whenever the form is opened/closed or another post is loaded.
+  useEffect(() => {
+    setBulkPlay("");
+    setBulkDownload("");
+  }, [movieDialog.open, movieDialog.draft.id]);
+
   if (!isUnlocked) return (
     <div className="min-h-screen flex items-center justify-center p-4 bg-[#050505]">
       <form onSubmit={handleLogin} className="space-y-6 w-full max-w-sm p-8 bg-white/5 rounded-2xl border border-white/10 backdrop-blur-none">
@@ -346,6 +366,72 @@ export function AdminContent() {
     const nums = text.match(/\d+/g);
     if (!nums || nums.length === 0) return fallback;
     return Number(nums[nums.length - 1]) || fallback;
+  };
+
+  // The season the bulk links will go into: the open one, else the first.
+  const bulkTargetSeason = () => {
+    const seasons = Array.isArray(movieDialog.draft.seasons) ? movieDialog.draft.seasons : [];
+    return seasons.find((x: any) => x.id === activeSeasonId) || seasons[0];
+  };
+  const bulkTargetName = () => bulkTargetSeason()?.title || "Season 1 (নতুন তৈরি হবে)";
+
+  // Play box: replaces ALL episodes of the season with new ones, one per line.
+  // Download box: puts line N into Episode N's download link (extra episodes are
+  // created if there are more lines than episodes; episodes with no matching line
+  // get an empty download link).
+  const applyBulkLinks = (kind: "play" | "download") => {
+    const links = parseBulkLinks(kind === "play" ? bulkPlay : bulkDownload);
+    if (links.length === 0) {
+      toast.error("কোনো লিংক পাওয়া যায়নি");
+      return;
+    }
+    const draft = movieDialog.draft;
+    const label = draft.type === "Movie" ? "Quality" : "Episode";
+    const seasons = Array.isArray(draft.seasons) ? [...draft.seasons] : [];
+    const target = bulkTargetSeason();
+    const existing: any[] = target && Array.isArray(target.episodes) ? target.episodes : [];
+
+    if (kind === "play" && existing.length > 0) {
+      const ok = window.confirm(
+        `এই Season এর ${existing.length} টি পুরনো ${label} মুছে ${links.length} টি নতুন ${label} বসবে। চালিয়ে যাবেন?`
+      );
+      if (!ok) return;
+    }
+
+    let nextEpisodes: any[];
+    if (kind === "play") {
+      nextEpisodes = links.map((url, i) => ({
+        episode_number: String(i + 1),
+        title: `${label} ${i + 1}`,
+        url,
+        download_url: "",
+      }));
+    } else {
+      const total = Math.max(existing.length, links.length);
+      nextEpisodes = Array.from({ length: total }, (_, i) => {
+        const ep = existing[i];
+        return ep
+          ? { ...ep, download_url: links[i] || "" }
+          : { episode_number: String(i + 1), title: `${label} ${i + 1}`, url: "", download_url: links[i] };
+      });
+    }
+
+    if (target) {
+      const idx = seasons.findIndex((x: any) => x.id === target.id);
+      seasons[idx] = { ...target, episodes: nextEpisodes };
+    } else {
+      const newSeason = { id: `new-${Date.now()}-1`, season_number: 1, title: "Season 1", episodes: nextEpisodes };
+      seasons.push(newSeason);
+      setActiveSeasonId(newSeason.id);
+    }
+    setMovieDialog((st) => ({ ...st, draft: { ...st.draft, seasons, episodes: nextEpisodes } }));
+    if (kind === "play") setBulkPlay("");
+    else setBulkDownload("");
+    toast.success(
+      kind === "play"
+        ? `${links.length} টি ${label} এর Play লিংক বসেছে`
+        : `${links.length} টি Download লিংক বসেছে`
+    );
   };
 
   const saveMovie = async () => {
@@ -534,7 +620,7 @@ export function AdminContent() {
       ]);
 
       setMovieDialog({ open: false, draft: {
-        title: "", description: "", poster_url: "", backdrop_url: "", banner_url: "",
+        title: "", description: "", poster_url: "", backdrop_url: "",
         video_url: "", download_url: "", genre: "Action", type: movieData.type,
         is_featured: false, is_trending: false, quality: "HD", rating: 0, languages: [],
         year: new Date().getFullYear(), is_upcoming: false, season: "S01", seasons: [], episodes: [],
@@ -1099,7 +1185,7 @@ export function AdminContent() {
               <Textarea placeholder="Plot summary..." value={movieDialog.draft.description || ""} onChange={e => setMovieDialog(s => ({ ...s, draft: { ...s.draft, description: e.target.value } }))} className="bg-white/5 border-white/10 min-h-[60px] text-xs px-2 py-1" />
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label className="text-[11px] text-white/60">Poster URL</Label>
                 <Input placeholder="https://..." value={movieDialog.draft.poster_url || ""} onChange={e => setMovieDialog(s => ({ ...s, draft: { ...s.draft, poster_url: e.target.value } }))} className="bg-white/5 border-white/10 h-8 text-xs px-2" />
@@ -1108,13 +1194,9 @@ export function AdminContent() {
                 <Label className="text-[11px] text-white/60">Backdrop URL</Label>
                 <Input placeholder="https://..." value={movieDialog.draft.backdrop_url || ""} onChange={e => setMovieDialog(s => ({ ...s, draft: { ...s.draft, backdrop_url: e.target.value } }))} className="bg-white/5 border-white/10 h-8 text-xs px-2" />
               </div>
-              <div className="space-y-1">
-                <Label className="text-[11px] text-white/60">Banner URL</Label>
-                <Input placeholder="https://..." value={movieDialog.draft.banner_url || ""} onChange={e => setMovieDialog(s => ({ ...s, draft: { ...s.draft, banner_url: e.target.value } }))} className="bg-white/5 border-white/10 h-8 text-xs px-2" />
-              </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label className="text-[11px] text-white/60">Video Link / Embed</Label>
                 <Input placeholder="Server Link" value={movieDialog.draft.video_url || ""} onChange={e => setMovieDialog(s => ({ ...s, draft: { ...s.draft, video_url: e.target.value } }))} className="bg-white/5 border-white/10 h-8 text-xs px-2" />
@@ -1123,9 +1205,43 @@ export function AdminContent() {
                 <Label className="text-[11px] text-white/60">Download Link</Label>
                 <Input placeholder="Direct Link" value={movieDialog.draft.download_url || ""} onChange={e => setMovieDialog(s => ({ ...s, draft: { ...s.draft, download_url: e.target.value } }))} className="bg-white/5 border-white/10 h-8 text-xs px-2" />
               </div>
-              <div className="space-y-1">
-                <Label className="text-[11px] text-white/60">Trailer ID (YouTube)</Label>
-                <Input placeholder="dQw4w9WgXcQ" value={movieDialog.draft.youtube_trailer_id || ""} onChange={e => setMovieDialog(s => ({ ...s, draft: { ...s.draft, youtube_trailer_id: e.target.value } }))} className="bg-white/5 border-white/10 h-8 text-xs px-2" />
+            </div>
+
+            <div className="space-y-3 p-3 bg-white/5 rounded-xl border border-white/10">
+              <div>
+                <p className="text-[11px] font-bold text-purple-300">Bulk Add — Play / Download Links</p>
+                <p className="text-[10px] text-white/40 mt-0.5 leading-relaxed">
+                  প্রতি লাইনে একটা লিংক পেস্ট করুন। লিংকগুলো সিরিয়ালে {movieDialog.draft.type === "Movie" ? "Quality" : "Episode"} 1, 2, 3... এ বসে যাবে।
+                  যে Season খোলা আছে সেখানে বসবে: <span className="text-cyan-300/80">{bulkTargetName()}</span>
+                </p>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label className="text-[11px] text-white/60">Play Links</Label>
+                  <Textarea
+                    value={bulkPlay}
+                    onChange={(e) => setBulkPlay(e.target.value)}
+                    placeholder={"https://voe.sx/e/xxxx\nhttps://voe.sx/e/yyyy"}
+                    className="bg-black/30 border-white/10 min-h-[110px] text-xs font-mono px-2 py-1.5"
+                  />
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] text-white/40">{parseBulkLinks(bulkPlay).length} টি লিংক</span>
+                    <Button type="button" size="sm" disabled={parseBulkLinks(bulkPlay).length === 0} onClick={() => applyBulkLinks("play")} className="h-7 text-[10px] bg-purple-600 hover:bg-purple-500 text-white font-bold">Apply Play Links</Button>
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-[11px] text-white/60">Download Links</Label>
+                  <Textarea
+                    value={bulkDownload}
+                    onChange={(e) => setBulkDownload(e.target.value)}
+                    placeholder={"https://example.com/d/xxxx\nhttps://example.com/d/yyyy"}
+                    className="bg-black/30 border-white/10 min-h-[110px] text-xs font-mono px-2 py-1.5"
+                  />
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] text-white/40">{parseBulkLinks(bulkDownload).length} টি লিংক</span>
+                    <Button type="button" size="sm" disabled={parseBulkLinks(bulkDownload).length === 0} onClick={() => applyBulkLinks("download")} className="h-7 text-[10px] bg-pink-600 hover:bg-pink-500 text-white font-bold">Apply Download Links</Button>
+                  </div>
+                </div>
               </div>
             </div>
 
