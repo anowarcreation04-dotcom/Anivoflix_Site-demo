@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { DEFAULT_DESCRIPTION_HEADING, fetchDescriptionHeading } from "@/lib/notices";
+import { DEFAULT_DESCRIPTION_HEADING, fetchAutoDescription, fetchDescriptionHeading } from "@/lib/notices";
 import { AlignLeft, ChevronDown } from "lucide-react";
 
 const HEAD_FONT = { fontFamily: "'Baloo Da 2', 'Hind Siliguri', 'Noto Sans Bengali', sans-serif" } as const;
@@ -16,7 +16,14 @@ export function DescriptionBox({ text }: { text: string }) {
     staleTime: 60_000,
     refetchOnWindowFocus: false,
   });
-  const content = text.trim();
+  const { data: autoText = "" } = useQuery({
+    queryKey: ["site", "auto-description"],
+    queryFn: fetchAutoDescription,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+  });
+  // The post's own description wins; otherwise show the auto description.
+  const content = (text || "").trim() || autoText.trim();
   if (!content) return null;
 
   const isLong = content.length > LONG_TEXT_LIMIT;
