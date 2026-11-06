@@ -31,7 +31,7 @@ import {
 import { fetchMovies, GENRES, LANGUAGES, type Movie, type ContentType, movieCache, moviesListCache } from "@/lib/movies";
 import { NoticeManager } from "@/components/NoticeManager";
 import { fetchAds, saveAd, type AdSetting } from "@/lib/ads";
-import { fetchAutoDescription, saveAutoDescription } from "@/lib/notices";
+import { fetchAutoDescription, saveAutoDescription, fetchPlayerSandbox, savePlayerSandbox } from "@/lib/notices";
 
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -106,6 +106,8 @@ export function AdminContent() {
   const [autoDescription, setAutoDescription] = useState("");
   const [autoDescriptionLoading, setAutoDescriptionLoading] = useState(true);
   const [cleaningTelegram, setCleaningTelegram] = useState(false);
+  const [playerSandbox, setPlayerSandbox] = useState(false);
+  const [playerSandboxLoading, setPlayerSandboxLoading] = useState(true);
   const [bulkPlay, setBulkPlay] = useState("");
   const [bulkDownload, setBulkDownload] = useState("");
 
@@ -128,8 +130,16 @@ export function AdminContent() {
         setAutoDescriptionLoading(false);
       }
     };
+    const loadPlayerSandbox = async () => {
+      try {
+        setPlayerSandbox(await fetchPlayerSandbox());
+      } finally {
+        setPlayerSandboxLoading(false);
+      }
+    };
     loadShareDomain();
     loadAutoDescription();
+    loadPlayerSandbox();
   }, []);
 
   // One-time cleanup: removes every Telegram link from all posts, seasons and
@@ -1062,6 +1072,35 @@ export function AdminContent() {
                   }}
                   className="w-full bg-white text-black hover:bg-white/90 font-bold"
                 >Save Auto Description</Button>
+              </div>
+
+              <div className="p-5 bg-white/5 border border-white/10 rounded-2xl space-y-4">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <h2 className="text-lg font-bold">Popup Block (sandbox)</h2>
+                    <p className="text-xs text-white/40 mt-1 leading-relaxed">
+                      অন করলে ভিডিও প্লেয়ার থেকে নতুন ট্যাব ও পপ-আপ অ্যাড খোলা আটকাবে। ভিডিওর ভেতরের অ্যাড বন্ধ হবে না।
+                      অন করার পর একটা ভিডিও চালিয়ে দেখুন। প্লে না হলে আবার অফ করে দিন।
+                    </p>
+                  </div>
+                  <Switch
+                    checked={playerSandbox}
+                    disabled={playerSandboxLoading}
+                    onCheckedChange={async (value) => {
+                      const previous = playerSandbox;
+                      setPlayerSandbox(value);
+                      try {
+                        await savePlayerSandbox(value);
+                        qc.invalidateQueries({ queryKey: ["site", "player-sandbox"] });
+                        toast.success(value ? "Popup block on" : "Popup block off");
+                      } catch (error) {
+                        console.error(error);
+                        setPlayerSandbox(previous);
+                        toast.error("Failed to save setting");
+                      }
+                    }}
+                  />
+                </div>
               </div>
 
               <div className="p-5 bg-red-500/5 border border-red-500/20 rounded-2xl space-y-4">
