@@ -2,14 +2,14 @@ import { DescriptionBox } from "./DescriptionBox";
 import { useParams, useRouter, useLoaderData } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { Star, Bookmark, BookmarkCheck, RotateCcw, Share2, Play, Download, ArrowLeft, Server, Send } from "lucide-react";
+import { Star, Bookmark, BookmarkCheck, RotateCcw, Share2, Play, Download, ArrowLeft, Server } from "lucide-react";
 import { Header } from "@/components/Header";
 import { MovieCard } from "@/components/MovieCard";
 import { fetchMovie, fetchMovies, incrementMovieView, subscribeToMovie } from "@/lib/movies";
 import { addToContinueWatching, CONTINUE_WATCHING_DELAY_MS } from "@/lib/continueWatching";
 import type { Movie } from "@/lib/movies";
 import { db } from "@/lib/firebase";
-import { getDirectLinkUrls, runGatedClick, DEFAULT_DIRECT_LINK_PLAYER, DEFAULT_DIRECT_LINK_DOWNLOAD_TELEGRAM } from "@/lib/adGate";
+import { getDirectLinkUrls, runGatedClick, DEFAULT_DIRECT_LINK_PLAYER, DEFAULT_DIRECT_LINK_DOWNLOAD } from "@/lib/adGate";
 import { 
   collection, 
   getDocs, 
@@ -126,7 +126,7 @@ export function MoviePage() {
 
 
   const viewStateKey = `anivoflix_viewstate_${id}`;
-  const readViewState = (): { episodeAction: "play" | "download" | null; serverChoice: "main" | "telegram" | null; selectedEpisode: number } => {
+  const readViewState = (): { episodeAction: "play" | "download" | null; serverChoice: "main" | null; selectedEpisode: number } => {
     if (typeof window === "undefined") return { episodeAction: null, serverChoice: null, selectedEpisode: 0 };
     try {
       const raw = window.sessionStorage.getItem(viewStateKey);
@@ -134,7 +134,7 @@ export function MoviePage() {
       const parsed = JSON.parse(raw);
       return {
         episodeAction: parsed.episodeAction === "play" || parsed.episodeAction === "download" ? parsed.episodeAction : null,
-        serverChoice: parsed.serverChoice === "main" || parsed.serverChoice === "telegram" ? parsed.serverChoice : null,
+        serverChoice: parsed.serverChoice === "main" ? "main" : null,
         selectedEpisode: typeof parsed.selectedEpisode === "number" ? parsed.selectedEpisode : 0,
       };
     } catch {
@@ -145,10 +145,10 @@ export function MoviePage() {
 
   const [playing, setPlaying] = useState(false);
   const [episodeAction, setEpisodeAction] = useState<"play" | "download" | null>(initialViewState.episodeAction);
-  const [serverChoice, setServerChoice] = useState<"main" | "telegram" | null>(initialViewState.serverChoice);
-  const [directLinks, setDirectLinks] = useState<{ player: string | null; downloadTelegram: string | null }>({
+  const [serverChoice, setServerChoice] = useState<"main" | null>(initialViewState.serverChoice);
+  const [directLinks, setDirectLinks] = useState<{ player: string | null; download: string | null }>({
     player: DEFAULT_DIRECT_LINK_PLAYER,
-    downloadTelegram: DEFAULT_DIRECT_LINK_DOWNLOAD_TELEGRAM,
+    download: DEFAULT_DIRECT_LINK_DOWNLOAD,
   });
 
   useEffect(() => {
@@ -278,13 +278,6 @@ export function MoviePage() {
   const episodeList = ((selectedSeason?.episodes || []) as any[])
     .slice()
     .sort((a: any, b: any) => episodeStartNumber(a.episode_number, 0) - episodeStartNumber(b.episode_number, 0));
-  const telegramEpisodeList = episodeList.filter((ep: any) =>
-    Boolean(ep.telegram_url || ep.telegram_player_url || ep.telegram_download_url)
-  );
-  const hasTelegramEpisodeLink = telegramEpisodeList.length > 0;
-  const hasTelegramMovieLink = !isEpisodeContent && Boolean(
-    (movie as any)?.telegram_url || (movie as any)?.telegram_player_url || (movie as any)?.telegram_download_url
-  );
 
   // Whether there's actually something to play. If an admin hasn't added an
   // episode/server/video link for this post yet, we shouldn't show a Play
@@ -295,14 +288,11 @@ export function MoviePage() {
     Boolean((movie as any)?.video_url) ||
     (Array.isArray((movie as any)?.movie_servers) && (movie as any).movie_servers.some((s: any) => !!s.url))
   );
-  const canOfferTelegram = isEpisodeContent ? hasTelegramEpisodeLink : hasTelegramMovieLink;
-  // The Play button should appear whenever there's *any* way to play this
-  // title — a direct/episode link, or (for series) a Telegram link acting
-  // as the play destination — not only when the main-server link exists.
-  const canPlay = hasDirectVideo || hasEpisodeVideo || (isEpisodeContent && hasTelegramEpisodeLink);
-  // Same idea for Download: only show the button when a download-capable
-  // link actually exists somewhere (main or Telegram), per episode/movie.
-  const canDownload = Boolean((movie as any)?.download_url) || (isEpisodeContent && (hasEpisodeDownloadLink || hasTelegramEpisodeLink));
+  // The Play button should appear whenever there's a direct/episode link.
+  const canPlay = hasDirectVideo || hasEpisodeVideo;
+  // Same idea for Download: only show the button when a download link
+  // actually exists, per episode/movie.
+  const canDownload = Boolean((movie as any)?.download_url) || (isEpisodeContent && hasEpisodeDownloadLink);
 
   const savedPos = progress?.position_seconds ?? 0;
   const savedDur = progress?.duration_seconds ?? 0;
@@ -370,30 +360,25 @@ export function MoviePage() {
   };
 
   // Which server option(s) actually have a usable link for the action the
-  // visitor picked. Used to hide "Main Server" / "Telegram Server" when that
-  // path has no link at all, instead of showing a button that does nothing.
+  // visitor picked. Used to hide "Main Server" when that path has no link at
+  // all, instead of showing a button that does nothing.
   const canUseMainServer = isEpisodeContent
     ? (episodeAction === "download" ? hasEpisodeDownloadLink : hasEpisodeVideo)
     : (episodeAction === "download" ? Boolean((movie as any)?.download_url) : hasDirectVideo);
 
-  // The episode numbers shown for the current Play/Download + Main/Telegram
-  // selection: only episodes that actually have a link for that exact
-  // combination, so a missing Player/Download/Telegram link on one episode
-  // hides just that episode's button instead of showing a dead button.
-  const displayEpisodeList = serverChoice === "telegram"
-    ? telegramEpisodeList
-    : episodeAction === "download"
+  // The episode numbers shown for the current Play/Download selection: only
+  // episodes that actually have a link for it, so a missing Player/Download
+  // link on one episode hides just that episode's button.
+  const displayEpisodeList = episodeAction === "download"
     ? episodeList.filter((ep: any) => !!ep.download_url)
     : episodeList.filter((ep: any) => !!ep.url);
 
-  // Auto-pick the server when only one side actually has a link, so the
-  // visitor isn't shown a choice between a working button and a dead one.
+  // Auto-pick the main server as soon as a Play/Download action is chosen.
   useEffect(() => {
     if (!episodeAction || serverChoice) return;
-    if (canUseMainServer && !canOfferTelegram) setServerChoice("main");
-    else if (!canUseMainServer && canOfferTelegram) setServerChoice("telegram");
+    if (canUseMainServer) setServerChoice("main");
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [episodeAction, serverChoice, canUseMainServer, canOfferTelegram]);
+  }, [episodeAction, serverChoice, canUseMainServer]);
 
   const handlePlayClick = () => chooseAction("play");
 
@@ -402,13 +387,13 @@ export function MoviePage() {
       chooseAction("download");
       return;
     }
-    if ((movie as any)?.download_url || (movie as any)?.telegram_url || (movie as any)?.telegram_player_url || (movie as any)?.telegram_download_url) {
+    if ((movie as any)?.download_url) {
       chooseAction("download");
       return;
     }
   };
 
-  const handleServerChoice = (server: "main" | "telegram") => {
+  const handleServerChoice = (server: "main") => {
     if (!episodeAction) return;
     setServerChoice(server);
     setSelectedEpisode(0);
@@ -417,15 +402,8 @@ export function MoviePage() {
         runGatedClick(`player-${id}`, directLinks.player, () => startPlaying(0));
       } else if ((movie as any)?.download_url) {
         const downloadUrl = (movie as any).download_url;
-        runGatedClick(`download-${id}`, directLinks.downloadTelegram, () =>
+        runGatedClick(`download-${id}`, directLinks.download, () =>
           window.open(downloadUrl, "_blank", "noopener,noreferrer")
-        );
-      }
-    } else if (server === "telegram" && !isEpisodeContent) {
-      const url = (movie as any)?.telegram_url || (movie as any)?.telegram_player_url || (movie as any)?.telegram_download_url;
-      if (url) {
-        runGatedClick(`telegram-${id}`, directLinks.downloadTelegram, () =>
-          window.open(url, "_blank", "noopener,noreferrer")
         );
       }
     }
@@ -434,28 +412,19 @@ export function MoviePage() {
   const handleEpisodeClick = (episodeIndex: number) => {
     const ep = displayEpisodeList[episodeIndex];
     if (!ep || !episodeAction) return;
-    const url = serverChoice === "telegram"
-      ? (ep.telegram_url || ep.telegram_player_url || ep.telegram_download_url)
-      : (episodeAction === "download" ? ep.download_url : ep.url);
+    const url = episodeAction === "download" ? ep.download_url : ep.url;
     if (!url) return;
 
     const originalIndex = episodeList.findIndex((item: any) => item.id === ep.id);
     const buttonKeySuffix = ep.id || `${episodeIndex}`;
     setSelectedEpisode(originalIndex >= 0 ? originalIndex : episodeIndex);
-    if (serverChoice === "main") {
-      if (episodeAction === "play") {
-        const targetIndex = originalIndex >= 0 ? originalIndex : episodeIndex;
-        runGatedClick(`player-${id}-${buttonKeySuffix}`, directLinks.player, () => startPlaying(targetIndex));
-      } else {
-        runGatedClick(`download-${id}-${buttonKeySuffix}`, directLinks.downloadTelegram, () =>
-          window.open(url, "_blank", "noopener,noreferrer")
-        );
-      }
+    if (episodeAction === "play") {
+      const targetIndex = originalIndex >= 0 ? originalIndex : episodeIndex;
+      runGatedClick(`player-${id}-${buttonKeySuffix}`, directLinks.player, () => startPlaying(targetIndex));
     } else {
-      runGatedClick(`telegram-${id}-${buttonKeySuffix}`, directLinks.downloadTelegram, () => {
-        window.open(url, "_blank", "noopener,noreferrer");
-        toast.success(episodeAction === "download" ? "Opening Telegram download…" : "Opening Telegram player…");
-      });
+      runGatedClick(`download-${id}-${buttonKeySuffix}`, directLinks.download, () =>
+        window.open(url, "_blank", "noopener,noreferrer")
+      );
     }
   };
 
@@ -573,7 +542,7 @@ export function MoviePage() {
                 )}
               </div>
 
-              {movie.description && <DescriptionBox text={movie.description} />}
+              <DescriptionBox text={movie.description ?? ""} />
 
               {/* Primary CTAs */}
               <div className="mt-6 flex flex-wrap gap-3">
@@ -605,13 +574,6 @@ export function MoviePage() {
                 )}
               </div>
 
-              {canOfferTelegram && (
-                <p className="mt-3 inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold text-cyan-200/90 [text-shadow:0_0_10px_rgba(34,211,238,0.55)]">
-                  <Send className="w-3.5 h-3.5 text-[#26A5E4] drop-shadow-[0_0_6px_rgba(38,165,228,0.8)]" />
-                  Main Server কাজ না করলে Telegram Server ব্যবহার করুন
-                </p>
-              )}
-
 
 
               {episodeAction && (
@@ -626,15 +588,6 @@ export function MoviePage() {
                     >
                       <Server className="w-4 h-4" /> Main Server
                     </button>
-                    )}
-                    {canOfferTelegram && (
-                      <button
-                        type="button"
-                        onClick={() => handleServerChoice("telegram")}
-                        className={cn("inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-xs font-black transition-all", serverChoice === "telegram" ? "border-cyan-300/70 bg-cyan-400/15 text-cyan-100" : "border-white/10 bg-white/[0.045] text-white/75 hover:border-cyan-400/60 hover:text-white")}
-                      >
-                        <Send className="w-4 h-4 text-[#26A5E4]" /> Telegram Server
-                      </button>
                     )}
                   </div>
                 </div>
@@ -695,13 +648,13 @@ export function MoviePage() {
               <div>
                 <p className="text-[11px] sm:text-xs font-black uppercase tracking-[0.2em] text-white/85">
                   {isMovieQuality
-                    ? (serverChoice === "telegram" ? "Telegram Quality" : episodeAction === "play" ? "Quality" : "Download Quality")
-                    : (serverChoice === "telegram" ? "Telegram Episodes" : episodeAction === "play" ? "Episodes" : "Download Episodes")}
+                    ? (episodeAction === "play" ? "Quality" : "Download Quality")
+                    : (episodeAction === "play" ? "Episodes" : "Download Episodes")}
                 </p>
                 <p className="text-[9px] sm:text-[10px] text-white/35 mt-1">
                   {isMovieQuality
-                    ? (serverChoice === "telegram" ? "Select a quality to open its Telegram link." : episodeAction === "play" ? "Select a quality to start watching." : "Select a quality to download.")
-                    : (serverChoice === "telegram" ? "Select an episode to open its Telegram link." : episodeAction === "play" ? "Select an episode to start watching." : "Select an episode to download.")}
+                    ? (episodeAction === "play" ? "Select a quality to start watching." : "Select a quality to download.")
+                    : (episodeAction === "play" ? "Select an episode to start watching." : "Select an episode to download.")}
                 </p>
               </div>
             </div>
