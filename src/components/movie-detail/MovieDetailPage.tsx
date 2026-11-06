@@ -1,4 +1,5 @@
 import { DescriptionBox } from "./DescriptionBox";
+import { fetchPlayerSandbox } from "@/lib/notices";
 import { useParams, useRouter, useLoaderData } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -744,6 +745,15 @@ function Player({
   const lastSaved = useRef(0);
   const wrapRef = useRef<HTMLDivElement>(null);
   const [isFs, setIsFs] = useState(false);
+  // Admin switch (Settings > Popup Block): load the embed in a sandboxed iframe
+  // so it can't open pop-ups or new tabs. Scripts, storage, forms and
+  // fullscreen stay allowed so normal players keep working.
+  const { data: sandboxOn = false } = useQuery({
+    queryKey: ["site", "player-sandbox"],
+    queryFn: fetchPlayerSandbox,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+  });
 
   // Keep the button label in sync, and release the landscape lock whenever
   // fullscreen ends (including via the phone's back button).
@@ -898,6 +908,9 @@ function Player({
           allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
           allowFullScreen
           referrerPolicy="no-referrer"
+          {...(sandboxOn
+            ? { sandbox: "allow-scripts allow-same-origin allow-forms allow-presentation allow-pointer-lock allow-orientation-lock" }
+            : {})}
         />
       ) : (
         <video
