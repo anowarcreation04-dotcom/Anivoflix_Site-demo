@@ -24,12 +24,14 @@ import {
   orderBy, 
   addDoc, 
   serverTimestamp, 
-  writeBatch 
+  writeBatch,
+  deleteField 
 } from "firebase/firestore";
 
 import { fetchMovies, GENRES, LANGUAGES, type Movie, type ContentType, movieCache, moviesListCache } from "@/lib/movies";
 import { NoticeManager } from "@/components/NoticeManager";
 import { fetchAds, saveAd, type AdSetting } from "@/lib/ads";
+import { fetchAutoDescription, saveAutoDescription } from "@/lib/notices";
 
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -40,14 +42,28 @@ export const Route = createFileRoute("/adminpanell")({
 
 type Tab = "dashboard" | "movies" | "series" | "anime" | "tv-shows" | "mini-drama" | "serial" | "stars" | "categories" | "settings" | "ads" | "notices";
 
-// Public site domain used to build shareable links for posts.
-const SITE_URL = "https://anivoflix.com";
+// Default public site domain used to build shareable links for posts.
+// The admin can change it from Settings > Share Link Domain.
+const DEFAULT_SITE_URL = "https://anivoflix.com";
+
+// Turns whatever the admin typed ("example.com", "https://example.com/") into
+// a clean origin. Falls back to the default if it isn't a valid domain.
+function normalizeDomain(input: string) {
+  const raw = (input || "").trim();
+  if (!raw) return DEFAULT_SITE_URL;
+  try {
+    const withScheme = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+    return new URL(withScheme).origin;
+  } catch {
+    return DEFAULT_SITE_URL;
+  }
+}
 
 // Admin share/copy links MUST point to the public search page,
 // never directly to the post ID.
 // Example: https://anivoflix.com/search?q=My+Bias%2C+My+Boss
-function buildShareLink(m: Movie) {
-  const url = new URL("/search", SITE_URL);
+function buildShareLink(m: Movie, domain: string = DEFAULT_SITE_URL) {
+  const url = new URL("/search", normalizeDomain(domain));
   url.searchParams.set("q", (m.title || "").trim());
   return url.toString();
 }
@@ -72,6 +88,97 @@ export function AdminContent() {
     terms: "By using AnivoFlix, you agree to our terms of service.",
   });
   const [footerContentLoading, setFooterContentLoading] = useState(true);
+  const [shareDomain, setShareDomain] = useState(DEFAULT_SITE_URL);
+  const [shareDomainLoading, setShareDomainLoading] = useState(true);
+  const [autoDescription, setAutoDescription] = useState("");
+  const [autoDescriptionLoading, setAutoDescriptionLoading] = useState(true);
+  const [cleaningTelegram, setCleaningTelegram] = useState(false);
+
+  useEffect(() => {
+    const loadShareDomain = async () => {
+      try {
+        const snap = await getDoc(doc(db, "site_settings", "share_link"));
+        const d = snap.exists() ? snap.data().domain : null;
+        if (typeof d === "string" && d.trim()) setShareDomain(normalizeDomain(d));
+      } catch (error) {
+        console.error("Failed to load share domain", error);
+      } finally {
+        setShareDomainLoading(false);
+      }
+    };
+    const loadAutoDescription = async () => {
+      try {
+        setAutoDescription(await fetchAutoDescription());
+      } finally {
+        setAutoDescriptionLoading(false);
+      }
+    };
+    loadShareDomain();
+    loadAutoDescription();
+  }, []);
+
+  // One-time cleanup: removes every Telegram link from all posts, seasons and
+  // episodes, plus any server button that points to Telegram.
+  const cleanupTelegramData = async () => {
+    if (!window.confirm("সব পোস্ট ও এপিসোড থেকে Telegram এর সব লিংক/ডেটা মুছে ফেলা হবে। এটা আর ফেরানো যাবে না। চালিয়ে যাবেন?")) return;
+    setCleaningTelegram(true);
+    const toastId = toast.loading("Telegram ডেটা খোঁজা হচ্ছে...");
+    try {
+      const tgFields = {
+        telegram_url: deleteField(),
+        telegram_player_url: deleteField(),
+        telegram_download_url: deleteField(),
+      };
+      const hasTg = (d: any) =>
+        d.telegram_url !== undefined || d.telegram_player_url !== undefined || d.telegram_download_url !== undefined;
+      const isTgServer = (d: any) =>
+        /telegram|t\.me\//i.test(String(d?.name ?? "")) || /telegram|t\.me\//i.test(String(d?.url ?? ""));
+
+      const updateRefs: any[] = [];
+      const deleteRefs: any[] = [];
+      const moviesSnap = await getDocs(collection(db, "movies"));
+      for (const m of moviesSnap.docs) {
+        if (hasTg(m.data())) updateRefs.push(m.ref);
+        const serversSnap = await getDocs(collection(db, `movies/${m.id}/servers`));
+        serversSnap.docs.forEach((sv) => { if (isTgServer(sv.data())) deleteRefs.push(sv.ref); });
+        const seasonsSnap = await getDocs(collection(db, `movies/${m.id}/seasons`));
+        for (const season of seasonsSnap.docs) {
+          const epsSnap = await getDocs(collection(db, `movies/${m.id}/seasons/${season.id}/episodes`));
+          epsSnap.docs.forEach((ep) => { if (hasTg(ep.data())) updateRefs.push(ep.ref); });
+        }
+      }
+
+      const ops: { ref: any; del: boolean }[] = [
+        ...updateRefs.map((ref) => ({ ref, del: false })),
+        ...deleteRefs.map((ref) => ({ ref, del: true })),
+      ];
+      for (let i = 0; i < ops.length; i += 450) {
+        const batch = writeBatch(db);
+        ops.slice(i, i + 450).forEach((op) => {
+          if (op.del) batch.delete(op.ref);
+          else batch.update(op.ref, tgFields);
+        });
+        await batch.commit();
+      }
+
+      movieCache.clear();
+      moviesListCache.clear();
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["admin_movies"] }),
+        qc.invalidateQueries({ queryKey: ["movies"] }),
+        qc.invalidateQueries({ queryKey: ["movie"] }),
+      ]);
+      toast.success(
+        ops.length ? `Telegram ডেটা মুছে গেছে (${updateRefs.length} টি লিংক, ${deleteRefs.length} টি সার্ভার)` : "মুছার মতো কোনো Telegram ডেটা পাওয়া যায়নি",
+        { id: toastId },
+      );
+    } catch (error: any) {
+      console.error("Telegram cleanup failed", error);
+      toast.error(`Cleanup failed: ${error?.code || error?.message || "unknown error"}`, { id: toastId });
+    } finally {
+      setCleaningTelegram(false);
+    }
+  };
 
   useEffect(() => {
     const loadSocialLinks = async () => {
@@ -262,6 +369,10 @@ export function AdminContent() {
     delete movieData.seasons;
     delete movieData.subcollectionsLoaded;
     delete (movieData as any).id;
+    // Telegram links are no longer supported: never save them.
+    delete (movieData as any).telegram_url;
+    delete (movieData as any).telegram_player_url;
+    delete (movieData as any).telegram_download_url;
 
     const sanitizedData = Object.fromEntries(Object.entries(movieData).filter(([_, value]) => value !== undefined));
 
@@ -272,6 +383,9 @@ export function AdminContent() {
       if (movieId) {
         await updateDoc(doc(db, "movies", movieId), {
           ...sanitizedData,
+          telegram_url: deleteField(),
+          telegram_player_url: deleteField(),
+          telegram_download_url: deleteField(),
           status: "published",
           updated_at: serverTimestamp(),
         });
@@ -385,11 +499,16 @@ export function AdminContent() {
               title: episode.title || `Episode ${index + 1}`,
               url: episode.url || "",
               download_url: episode.download_url || null,
-              telegram_url: episode.telegram_url || episode.telegram_player_url || episode.telegram_download_url || "",
             };
             if (episode.id && existingIds.has(episode.id)) {
-              ops.push({ type: "set", ref: doc(epsRef, episode.id), data: payload, merge: true });
-            } else if (payload.url || payload.download_url || payload.telegram_url) {
+              // merge + deleteField also clears any old Telegram links on this episode
+              ops.push({
+                type: "set",
+                ref: doc(epsRef, episode.id),
+                data: { ...payload, telegram_url: deleteField(), telegram_player_url: deleteField(), telegram_download_url: deleteField() },
+                merge: true,
+              });
+            } else if (payload.url || payload.download_url) {
               ops.push({ type: "set", ref: doc(epsRef), data: payload });
             }
           }
@@ -416,7 +535,7 @@ export function AdminContent() {
 
       setMovieDialog({ open: false, draft: {
         title: "", description: "", poster_url: "", backdrop_url: "", banner_url: "",
-        video_url: "", download_url: "", telegram_url: "", genre: "Action", type: movieData.type,
+        video_url: "", download_url: "", genre: "Action", type: movieData.type,
         is_featured: false, is_trending: false, quality: "HD", rating: 0, languages: [],
         year: new Date().getFullYear(), is_upcoming: false, season: "S01", seasons: [], episodes: [],
         subcollectionsLoaded: false, deletedEpisodeIds: [],
@@ -639,7 +758,7 @@ export function AdminContent() {
                               className="mt-1 text-[9px] text-cyan-300/70 hover:text-cyan-300 truncate max-w-[220px] block text-left underline-offset-2 hover:underline"
                               onClick={async (e) => {
                                 e.stopPropagation();
-                                const link = buildShareLink(m);
+                                const link = buildShareLink(m, shareDomain);
                                 try {
                                   await navigator.clipboard.writeText(link);
                                   toast.success("Share link copied");
@@ -648,7 +767,7 @@ export function AdminContent() {
                                 }
                               }}
                             >
-                              {buildShareLink(m).replace(/^https?:\/\//, "")}
+                              {buildShareLink(m, shareDomain).replace(/^https?:\/\//, "")}
                             </button>
                           </div>
                         </div>
@@ -673,7 +792,7 @@ export function AdminContent() {
                             {(m.view_count || 0).toLocaleString()}
                           </div>
                           <Button variant="ghost" size="icon" className="h-8 w-8 rounded-xl hover:bg-cyan-500/20 hover:text-cyan-300 border border-transparent hover:border-cyan-500/30 transition-all" title="Copy share link" onClick={async () => {
-                            const link = buildShareLink(m);
+                            const link = buildShareLink(m, shareDomain);
                             try {
                               await navigator.clipboard.writeText(link);
                               toast.success("Share link copied");
@@ -696,18 +815,8 @@ export function AdminContent() {
                                 open: true,
                                 draft: {
                                   ...(movieDetails || m),
-                                  telegram_url: (movieDetails || m)?.telegram_url || (movieDetails || m)?.telegram_player_url || (movieDetails || m)?.telegram_download_url || "",
-                                  seasons: allSeasons.map((season: any) => ({
-                                    ...season,
-                                    episodes: (season.episodes || []).map((ep: any) => ({
-                                      ...ep,
-                                      telegram_url: ep.telegram_url || ep.telegram_player_url || ep.telegram_download_url || "",
-                                    })),
-                                  })),
-                                  episodes: (firstSeason?.episodes || []).map((ep: any) => ({
-                                    ...ep,
-                                    telegram_url: ep.telegram_url || ep.telegram_player_url || ep.telegram_download_url || "",
-                                  })),
+                                  seasons: allSeasons,
+                                  episodes: firstSeason?.episodes || [],
                                   season: movieDetails?.season || (firstSeason?.season_number ? `S${String(firstSeason.season_number).padStart(2, "0")}` : "S01"),
                                   subcollectionsLoaded: true,
                                   deletedEpisodeIds: [],
@@ -812,6 +921,72 @@ export function AdminContent() {
                   className="w-full bg-white text-black hover:bg-white/90 font-bold"
                 >Save Footer Content</Button>
               </div>
+
+              <div className="p-5 bg-white/5 border border-white/10 rounded-2xl space-y-4">
+                <div>
+                  <h2 className="text-lg font-bold">Share Link Domain</h2>
+                  <p className="text-xs text-white/40 mt-1">পোস্টের কপি/শেয়ার লিংক এই ডোমেইন দিয়ে তৈরি হবে। যেমন: <span className="text-cyan-300/80">example.com</span></p>
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-xs text-white/60">Domain</Label>
+                  <Input value={shareDomain} onChange={(e) => setShareDomain(e.target.value)} placeholder="https://anivoflix.com" className="bg-black/30 border-white/10 h-10 text-xs" />
+                  <p className="text-[10px] text-white/30">লিংক দেখতে হবে: {normalizeDomain(shareDomain).replace(/^https?:\/\//, "")}/search?q=পোস্টের নাম</p>
+                </div>
+                <Button
+                  disabled={shareDomainLoading}
+                  onClick={async () => {
+                    try {
+                      const clean = normalizeDomain(shareDomain);
+                      await setDoc(doc(db, "site_settings", "share_link"), { domain: clean, updated_at: serverTimestamp() }, { merge: true });
+                      setShareDomain(clean);
+                      toast.success("Share domain updated");
+                    } catch (error) {
+                      console.error(error);
+                      toast.error("Failed to save share domain");
+                    }
+                  }}
+                  className="w-full bg-white text-black hover:bg-white/90 font-bold"
+                >Save Domain</Button>
+              </div>
+
+              <div className="p-5 bg-white/5 border border-white/10 rounded-2xl space-y-4">
+                <div>
+                  <h2 className="text-lg font-bold">Auto Description</h2>
+                  <p className="text-xs text-white/40 mt-1">যে পোস্টে আলাদা Description দেওয়া নেই, সেখানে এই লেখা অটো দেখাবে। কোনো পোস্টের Description এ লিখলে ওই পোস্টে সেটাই দেখাবে।</p>
+                </div>
+                <Textarea
+                  value={autoDescription}
+                  onChange={(e) => setAutoDescription(e.target.value)}
+                  placeholder="সব পোস্টে দেখানোর লেখা..."
+                  className="bg-black/30 border-white/10 min-h-28 text-xs"
+                />
+                <Button
+                  disabled={autoDescriptionLoading}
+                  onClick={async () => {
+                    try {
+                      await saveAutoDescription(autoDescription);
+                      qc.invalidateQueries({ queryKey: ["site", "auto-description"] });
+                      toast.success("Auto description updated");
+                    } catch (error) {
+                      console.error(error);
+                      toast.error("Failed to save auto description");
+                    }
+                  }}
+                  className="w-full bg-white text-black hover:bg-white/90 font-bold"
+                >Save Auto Description</Button>
+              </div>
+
+              <div className="p-5 bg-red-500/5 border border-red-500/20 rounded-2xl space-y-4">
+                <div>
+                  <h2 className="text-lg font-bold">Telegram Data Cleanup</h2>
+                  <p className="text-xs text-white/40 mt-1">সব পোস্ট, সিজন ও এপিসোড থেকে পুরনো Telegram লিংক এবং Telegram সার্ভার বাটন একবারে মুছে ফেলবে। শুধু একবার চালালেই হবে।</p>
+                </div>
+                <Button
+                  disabled={cleaningTelegram}
+                  onClick={cleanupTelegramData}
+                  className="w-full bg-red-500 text-white hover:bg-red-500/90 font-bold"
+                >{cleaningTelegram ? "Cleaning..." : "Delete All Telegram Data"}</Button>
+              </div>
             </div>
           )}
 
@@ -853,8 +1028,8 @@ export function AdminContent() {
                   defaultCode="https://omg10.com/4/9952290"
                 />
                 <AdSettingCard 
-                  title="Direct Link (Download + Telegram)" 
-                  description="Shown once per 5 min before Download/Telegram links" 
+                  title="Direct Link (Download)" 
+                  description="Shown once per 5 min before Download links" 
                   adKey="direct_link_download_telegram" 
                   defaultCode="https://www.profitableratecpmnetwork.com/apwc0p5hb?key=b6f67e83f420f8866a0416190f5239fd"
                 />
@@ -920,7 +1095,7 @@ export function AdminContent() {
             </div>
 
             <div className="space-y-1">
-              <Label className="text-[11px] text-white/60">Description</Label>
+              <Label className="text-[11px] text-white/60">Description <span className="text-white/30">(খালি রাখলে Settings এর Auto Description দেখাবে)</span></Label>
               <Textarea placeholder="Plot summary..." value={movieDialog.draft.description || ""} onChange={e => setMovieDialog(s => ({ ...s, draft: { ...s.draft, description: e.target.value } }))} className="bg-white/5 border-white/10 min-h-[60px] text-xs px-2 py-1" />
             </div>
 
@@ -951,10 +1126,6 @@ export function AdminContent() {
               <div className="space-y-1">
                 <Label className="text-[11px] text-white/60">Trailer ID (YouTube)</Label>
                 <Input placeholder="dQw4w9WgXcQ" value={movieDialog.draft.youtube_trailer_id || ""} onChange={e => setMovieDialog(s => ({ ...s, draft: { ...s.draft, youtube_trailer_id: e.target.value } }))} className="bg-white/5 border-white/10 h-8 text-xs px-2" />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-[11px] text-white/60">Telegram Link</Label>
-                <Input placeholder="Telegram link" value={movieDialog.draft.telegram_url || movieDialog.draft.telegram_player_url || movieDialog.draft.telegram_download_url || ""} onChange={e => setMovieDialog(s => ({ ...s, draft: { ...s.draft, telegram_url: e.target.value } }))} className="bg-white/5 border-white/10 h-8 text-xs px-2" />
               </div>
             </div>
 
@@ -1133,7 +1304,7 @@ export function AdminContent() {
                               Math.max(max, getEpisodeEndNumber(ep?.episode_number, index + 1)), 0) + 1;
                             updateCurrentSeason([
                               ...currentEpisodes,
-                              { episode_number: String(nextNumber), title: `${movieDialog.draft.type === "Movie" ? "Quality" : "Episode"} ${nextNumber}`, url: "", download_url: "", telegram_url: "" }
+                              { episode_number: String(nextNumber), title: `${movieDialog.draft.type === "Movie" ? "Quality" : "Episode"} ${nextNumber}`, url: "", download_url: "" }
                             ]);
                           }}
                         >
@@ -1143,7 +1314,7 @@ export function AdminContent() {
 
                       {currentEpisodes.map((ep: any, idx: number) => (
                         <div key={ep.id || idx} className="p-3 bg-white/5 rounded-xl border border-white/5 space-y-2 relative">
-                          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-2 pr-8">
+                          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-2 pr-8">
                             <div className="space-y-1">
                               <Label className="text-[10px] text-white/40 uppercase font-bold">{movieDialog.draft.type === "Movie" ? "Quality" : "Episode"}</Label>
                               <Input
@@ -1191,19 +1362,6 @@ export function AdminContent() {
                                   updateCurrentSeason(next);
                                 }}
                                 placeholder="Download link"
-                                className="bg-white/5 border-white/10 h-8 text-xs px-2"
-                              />
-                            </div>
-                            <div className="space-y-1 lg:col-span-2">
-                              <Label className="text-[10px] text-white/40 uppercase font-bold">Telegram Link</Label>
-                              <Input
-                                value={ep.telegram_url || ep.telegram_player_url || ep.telegram_download_url || ""}
-                                onChange={e => {
-                                  const next = [...currentEpisodes];
-                                  next[idx] = { ...next[idx], telegram_url: e.target.value };
-                                  updateCurrentSeason(next);
-                                }}
-                                placeholder="Telegram link"
                                 className="bg-white/5 border-white/10 h-8 text-xs px-2"
                               />
                             </div>
