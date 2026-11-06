@@ -105,3 +105,28 @@ export async function saveAutoDescription(text: string) {
     { merge: true },
   );
 }
+
+// ---------------------------------------------------------------------------
+// Player popup block: when on, embedded players load in a sandboxed iframe so
+// they cannot open new tabs/pop-ups. Off by default because some hosts refuse
+// to play inside a sandbox.
+// ---------------------------------------------------------------------------
+const PLAYER_SETTINGS_DOC = ["site_settings", "player"] as const;
+
+export async function fetchPlayerSandbox(): Promise<boolean> {
+  try {
+    const snap = await getDoc(doc(db, ...PLAYER_SETTINGS_DOC));
+    return snap.exists() ? snap.data().sandbox === true : false;
+  } catch (error) {
+    console.error("Failed to load player sandbox setting:", error);
+    return false;
+  }
+}
+
+export async function savePlayerSandbox(enabled: boolean) {
+  await setDoc(
+    doc(db, ...PLAYER_SETTINGS_DOC),
+    { sandbox: enabled, updated_at: serverTimestamp() },
+    { merge: true },
+  );
+}
