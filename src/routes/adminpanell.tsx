@@ -380,7 +380,9 @@ export function AdminContent() {
   // created if there are more lines than episodes; episodes with no matching line
   // get an empty download link).
   const applyBulkLinks = (kind: "play" | "download") => {
-    const links = parseBulkLinks(kind === "play" ? bulkPlay : bulkDownload);
+    // File hosts list episodes newest-first (C, B, A), so the LAST pasted line is
+    // Episode 1. Reverse once here so both boxes always fill from the bottom up.
+    const links = parseBulkLinks(kind === "play" ? bulkPlay : bulkDownload).reverse();
     if (links.length === 0) {
       toast.error("কোনো লিংক পাওয়া যায়নি");
       return;
@@ -1211,7 +1213,7 @@ export function AdminContent() {
               <div>
                 <p className="text-[11px] font-bold text-purple-300">Bulk Add — Play / Download Links</p>
                 <p className="text-[10px] text-white/40 mt-0.5 leading-relaxed">
-                  প্রতি লাইনে একটা লিংক পেস্ট করুন। লিংকগুলো সিরিয়ালে {movieDialog.draft.type === "Movie" ? "Quality" : "Episode"} 1, 2, 3... এ বসে যাবে।
+                  প্রতি লাইনে একটা লিংক পেস্ট করুন। সবার নিচের লিংক {movieDialog.draft.type === "Movie" ? "Quality" : "Episode"} 1, তার ওপরেরটা 2, এভাবে নিচ থেকে ওপরে বসবে।
                   যে Season খোলা আছে সেখানে বসবে: <span className="text-cyan-300/80">{bulkTargetName()}</span>
                 </p>
               </div>
