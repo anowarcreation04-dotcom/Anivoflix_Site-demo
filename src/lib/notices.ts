@@ -80,3 +80,28 @@ export async function saveDescriptionHeading(heading: string) {
     { merge: true },
   );
 }
+
+// ---------------------------------------------------------------------------
+// Auto Description: a default text shown on every post page whose own
+// Description field is empty. A post's own description always wins.
+// ---------------------------------------------------------------------------
+const AUTO_DESCRIPTION_DOC = ["site_settings", "auto_description"] as const;
+
+export async function fetchAutoDescription(): Promise<string> {
+  try {
+    const snap = await getDoc(doc(db, ...AUTO_DESCRIPTION_DOC));
+    const t = snap.exists() ? snap.data().text : "";
+    return typeof t === "string" ? t.trim() : "";
+  } catch (error) {
+    console.error("Failed to load auto description:", error);
+    return "";
+  }
+}
+
+export async function saveAutoDescription(text: string) {
+  await setDoc(
+    doc(db, ...AUTO_DESCRIPTION_DOC),
+    { text: text.trim(), updated_at: serverTimestamp() },
+    { merge: true },
+  );
+}
