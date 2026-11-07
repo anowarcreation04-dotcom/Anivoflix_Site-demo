@@ -10,8 +10,8 @@ import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { db, auth } from "@/lib/firebase";
-import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
+import { db, auth, isAdminUser } from "@/lib/firebase";
+import { onAuthStateChanged, signInWithPopup, signInWithRedirect, GoogleAuthProvider, signOut } from "firebase/auth";
 import { 
   collection, 
   getDocs, 
@@ -89,7 +89,6 @@ export function AdminContent() {
   const [isUnlocked, setIsUnlocked] = useState(false);
   const [authReady, setAuthReady] = useState(false);
   const [loggingIn, setLoggingIn] = useState(false);
-  const [credentials, setCredentials] = useState({ email: "", password: "" });
   const qc = useQueryClient();
   const [socialLinks, setSocialLinks] = useState({
     facebook: "https://facebook.com/groups/DramaWorldBD",
@@ -287,22 +286,37 @@ export function AdminContent() {
 
     if (!auth) return;
     const unsubscribe = onAuthStateChanged(auth, (user) => {
-      setIsUnlocked(Boolean(user));
+      if (user && !isAdminUser(user)) {
+        // Signed in with a Google account that is not the admin: kick it out.
+        toast.error("This Google account is not allowed");
+        signOut(auth);
+        setIsUnlocked(false);
+      } else {
+        setIsUnlocked(Boolean(user));
+      }
       setAuthReady(true);
     });
     return unsubscribe;
   }, []);
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleLogin = async () => {
     if (!auth || loggingIn) return;
     setLoggingIn(true);
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
     try {
-      await signInWithEmailAndPassword(auth, credentials.email.trim(), credentials.password);
-      setCredentials({ email: "", password: "" });
-    } catch (error) {
-      console.error("Admin login failed:", error);
-      toast.error("Invalid email or password");
+      await signInWithPopup(auth, provider);
+    } catch (error: any) {
+      const code = error?.code as string | undefined;
+      if (code === "auth/popup-blocked" || code === "auth/operation-not-supported-in-this-environment") {
+        // Some mobile browsers block popups: fall back to a full-page redirect.
+        await signInWithRedirect(auth, provider);
+        return;
+      }
+      if (code !== "auth/popup-closed-by-user" && code !== "auth/cancelled-popup-request") {
+        console.error("Admin login failed:", error);
+        toast.error("Google sign-in failed");
+      }
     } finally {
       setLoggingIn(false);
     }
@@ -332,33 +346,15 @@ export function AdminContent() {
 
   if (!isUnlocked) return (
     <div className="min-h-screen flex items-center justify-center p-4 bg-[#050505]">
-      <form onSubmit={handleLogin} className="space-y-6 w-full max-w-sm p-8 bg-white/5 rounded-2xl border border-white/10 backdrop-blur-none">
+      <div className="space-y-6 w-full max-w-sm p-8 bg-white/5 rounded-2xl border border-white/10 backdrop-blur-none">
         <div className="text-center space-y-2">
           <h1 className="text-2xl font-bold bg-gradient-to-r from-purple-400 to-pink-500 bg-clip-text text-transparent">Admin Access</h1>
-          <p className="text-sm text-white/50">Sign in to manage AnivoFlix</p>
+          <p className="text-sm text-white/50">Sign in with your Google account to manage AnivoFlix</p>
         </div>
-        <div className="space-y-4">
-          <Input 
-            placeholder="Email" 
-            type="email"
-            autoComplete="username"
-            className="bg-white/5 border-white/10 h-12"
-            value={credentials.email} 
-            onChange={(e) => setCredentials(s => ({ ...s, email: e.target.value }))} 
-          />
-          <Input 
-            placeholder="Password" 
-            type="password" 
-            autoComplete="current-password"
-            className="bg-white/5 border-white/10 h-12"
-            value={credentials.password} 
-            onChange={(e) => setCredentials(s => ({ ...s, password: e.target.value }))} 
-          />
-        </div>
-        <Button disabled={loggingIn} className="w-full h-12 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 font-bold transition-all duration-300">
-          {loggingIn ? "Signing in..." : "Unlock Console"}
+        <Button type="button" onClick={handleLogin} disabled={loggingIn} className="w-full h-12 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 font-bold transition-all duration-300">
+          {loggingIn ? "Signing in..." : "Continue with Google"}
         </Button>
-      </form>
+      </div>
     </div>
   );
 
