@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { Search, Menu, Shield, Upload, Home, Film, Tv, Settings, Info, Mail, Sun, Moon, LayoutGrid, Send } from "lucide-react";
 // Firebase transition in progress
 
+import { onAuthStateChanged } from "firebase/auth";
+import { auth } from "@/lib/firebase";
 import { useTheme } from "@/lib/theme";
 import { fetchSearchMovies, type Movie } from "@/lib/movies";
 import { Button } from "@/components/ui/button";
@@ -16,12 +18,8 @@ export function Header() {
   const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
-    const unlocked = localStorage.getItem("admin_unlocked") === "true";
-    const lastLogin = localStorage.getItem("admin_last_login");
-    const now = Date.now();
-    if (unlocked && lastLogin && now - parseInt(lastLogin) < 30 * 24 * 60 * 60 * 1000) {
-      setIsAdmin(true);
-    }
+    if (!auth) return;
+    return onAuthStateChanged(auth, (user) => setIsAdmin(Boolean(user)));
   }, []);
 
   const { theme, toggle: toggleTheme } = useTheme();
