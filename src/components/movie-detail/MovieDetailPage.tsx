@@ -656,7 +656,7 @@ export function MoviePage() {
           {(movie as any).season && <span className="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider border border-white/15 text-white/80 bg-white/5 uppercase">{(movie as any).season}</span>}
           {movie.languages && movie.languages.length > 0 && <span className="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider border border-white/15 text-white/80 bg-white/5 uppercase">{movie.languages.join(" / ")}</span>}
         </div>
-              {episodeAction && (
+              {episodeAction && !isEpisodeContent && (
                 <div className="mt-4 rounded-xl border border-white/10 bg-white/[0.035] p-2.5 sm:p-3">
                   <p className="text-[9px] font-black uppercase tracking-[0.18em] text-white/70 mb-2">{episodeAction === "play" ? "Play Server" : "Download Server"}</p>
                   <div className="flex flex-wrap gap-2">
@@ -676,68 +676,74 @@ export function MoviePage() {
         </section>
       )}
 
-      {isEpisodeContent && seasons.length > 0 && (
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-3">
-          <div className="rounded-xl border border-white/10 bg-white/[0.035] p-2.5 sm:p-3">
-            <p className="text-[9px] font-black uppercase tracking-[0.18em] text-white/70 mb-2">Seasons</p>
-            <div className="flex flex-wrap gap-2">
-              {seasons.map((season: any, index: number) => {
-                const active = season.id === selectedSeason?.id;
-                const label = season.title || `Season ${season.season_number ?? index + 1}`;
-                return <button key={season.id || index} type="button"
-                  onClick={() => setSelectedSeasonId(season.id)}
-                  className={cn("px-3 py-1.5 rounded-md border text-[11px] font-bold transition-all", active ? "border-purple-300/70 bg-gradient-to-r from-purple-600/80 to-pink-500/80 text-white shadow-[0_0_18px_rgba(168,85,247,0.35)]" : "border-white/10 bg-white/[0.045] text-white/70 hover:border-purple-400/60 hover:text-white")}
-                >{label}</button>;
-              })}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {episodeAction && serverChoice && isEpisodeContent && displayEpisodeList.length > 0 && (
+      {episodeAction && isEpisodeContent && (
         <section className="max-w-7xl mx-auto px-4 sm:px-6 py-3">
+          <div className="rounded-xl border border-white/10 bg-white/[0.035] p-2.5 sm:p-3">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-[12px] font-bold text-white">
+                {isMovieQuality
+                  ? (episodeAction === "play" ? "Quality" : "Download Quality")
+                  : (episodeAction === "play" ? "Episodes" : "Download Episodes")}
+              </p>
+              {seasons.length > 1 ? (
+                <select
+                  value={selectedSeason?.id ?? ""}
+                  onChange={(e) => setSelectedSeasonId(e.target.value)}
+                  aria-label="Season"
+                  className="text-[10px] font-bold text-white bg-[#17171f] border border-white/15 rounded-md px-2 py-1 outline-none"
+                >
+                  {seasons.map((season: any, index: number) => (
+                    <option key={season.id || index} value={season.id}>
+                      {season.title || `Season ${season.season_number ?? index + 1}`}
+                    </option>
+                  ))}
+                </select>
+              ) : seasons.length === 1 ? (
+                <span className="text-[10px] font-bold text-white bg-[#17171f] border border-white/15 rounded-md px-2 py-1">
+                  {seasons[0].title || `Season ${seasons[0].season_number ?? 1}`}
+                </span>
+              ) : null}
+            </div>
 
+            {canUseMainServer && (
+              <button
+                type="button"
+                onClick={() => handleServerChoice("main")}
+                className={cn(
+                  "mt-2 inline-flex items-center gap-1 text-[10px] font-semibold transition-colors",
+                  serverChoice === "main" ? "text-pink-300" : "text-white/60 hover:text-white"
+                )}
+              >
+                <Server className="w-3 h-3" /> Main Server
+              </button>
+            )}
 
-          <div className="rounded-xl border border-white/10 bg-white/[0.035] backdrop-blur-none p-2.5 sm:p-3">
-            <div className="flex items-center justify-between gap-3 mb-2">
-              <div>
-                <p className="text-[9px] font-black uppercase tracking-[0.18em] text-white/70">
-                  {isMovieQuality
-                    ? (episodeAction === "play" ? "Quality" : "Download Quality")
-                    : (episodeAction === "play" ? "Episodes" : "Download Episodes")}
-                </p>
-                <p className="text-[9px] text-white/35 mt-0.5">
-                  {isMovieQuality
-                    ? (episodeAction === "play" ? "Select a quality to start watching." : "Select a quality to download.")
-                    : (episodeAction === "play" ? "Select an episode to start watching." : "Select an episode to download.")}
-                </p>
+            {serverChoice && displayEpisodeList.length > 0 && (
+              <div className="mt-2 grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-12 gap-1.5">
+                {displayEpisodeList.map((ep: any, idx: number) => {
+                  const label = String(ep.episode_number ?? idx + 1);
+                  const active = episodeList.findIndex((item: any) => item.id === ep.id) === selectedEpisode;
+                  return (
+                    <button
+                      key={ep.id || idx}
+                      type="button"
+                      data-anivoflix-episode-button="true"
+                      onPointerDown={(event) => event.stopPropagation()}
+                      onClick={(event) => { event.stopPropagation(); handleEpisodeClick(idx); }}
+                      className={cn(
+                        "h-8 rounded-md border text-[10px] font-bold tracking-wider transition-all",
+                        active
+                          ? "border-pink-400/70 bg-pink-500 text-black"
+                          : "border-white/10 bg-white/[0.045] text-white/70 hover:border-pink-400/60 hover:text-white"
+                      )}
+                      title={ep.title || `${isMovieQuality ? "Quality" : "Episode"} ${label}`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
               </div>
-            </div>
-            <div className="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-12 gap-1.5">
-              {displayEpisodeList.map((ep: any, idx: number) => {
-                const label = String(ep.episode_number ?? idx + 1);
-                const active = episodeList.findIndex((item: any) => item.id === ep.id) === selectedEpisode;
-                return (
-                  <button
-                    key={ep.id || idx}
-                    type="button"
-                    data-anivoflix-episode-button="true"
-                    onPointerDown={(event) => event.stopPropagation()}
-                    onClick={(event) => { event.stopPropagation(); handleEpisodeClick(idx); }}
-                    className={cn(
-                      "relative h-8 rounded-md border text-[10px] font-bold tracking-wider transition-all duration-200 overflow-hidden",
-                      active
-                        ? "border-purple-300/70 bg-gradient-to-r from-purple-600/80 to-pink-500/80 text-white shadow-[0_0_22px_rgba(168,85,247,0.5)]"
-                        : "border-white/10 bg-white/[0.045] text-white/70 hover:border-purple-400/60 hover:bg-purple-500/10 hover:text-white hover:shadow-[0_0_18px_rgba(168,85,247,0.3)]"
-                    )}
-                    title={ep.title || `${isMovieQuality ? "Quality" : "Episode"} ${label}`}
-                  >
-                    <span className="relative z-10">{label}</span>
-                    <span className="absolute inset-x-2 bottom-0 h-px bg-gradient-to-r from-transparent via-fuchsia-400/70 to-transparent opacity-70" />
-                  </button>
-                );
-              })}
-            </div>
+            )}
           </div>
         </section>
       )}
