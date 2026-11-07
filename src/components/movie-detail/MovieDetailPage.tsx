@@ -262,6 +262,7 @@ export function MoviePage() {
   // so the wording says "Quality" instead of "Episode".
   const isMovieQuality = movie?.type === "Movie";
   const [selectedSeasonId, setSelectedSeasonId] = useState<string | null>(null);
+  const [epPage, setEpPage] = useState(0);
 
   useEffect(() => {
     if (!isEpisodeContent) { setSelectedSeasonId(null); return; }
@@ -308,11 +309,13 @@ export function MoviePage() {
     setServerChoice(null);
     setSelectedEpisode(0);
     setSelectedSeasonId(null);
+    setEpPage(0);
     window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
   }, [id]);
 
   useEffect(() => {
     setSelectedEpisode(0);
+    setEpPage(0);
     setPlaying(false);
     setServerChoice(null);
   }, [selectedSeasonId]);
@@ -349,7 +352,6 @@ export function MoviePage() {
     setSelectedEpisode(episodeIndex);
     setPlaying(true);
     setEpisodeAction("play");
-    setTimeout(() => playerRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
   };
 
   const chooseAction = (action: "play" | "download") => {
@@ -357,6 +359,8 @@ export function MoviePage() {
     setEpisodeAction(action);
     setServerChoice(null);
     setSelectedEpisode(0);
+    setEpPage(0);
+    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
   };
 
   // Which server option(s) actually have a usable link for the action the
@@ -372,6 +376,12 @@ export function MoviePage() {
   const displayEpisodeList = episodeAction === "download"
     ? episodeList.filter((ep: any) => !!ep.download_url)
     : episodeList.filter((ep: any) => !!ep.url);
+
+  const EP_PAGE_SIZE = 25;
+  const epPageCount = Math.max(1, Math.ceil(displayEpisodeList.length / EP_PAGE_SIZE));
+  const safeEpPage = Math.min(epPage, epPageCount - 1);
+  const epPageStart = safeEpPage * EP_PAGE_SIZE;
+  const pageEpisodes = displayEpisodeList.slice(epPageStart, epPageStart + EP_PAGE_SIZE);
 
   // Auto-pick the main server as soon as a Play/Download action is chosen.
   useEffect(() => {
@@ -611,7 +621,7 @@ export function MoviePage() {
           </button>
 
           {episodeAction === "play" && (
-            <div ref={playerRef} className="w-full -mx-4 sm:mx-0" style={{ width: "calc(100% + 2rem)" }}>
+            <div ref={playerRef} className="-mx-4 w-[calc(100%+2rem)] sm:mx-0 sm:w-full">
               {playing ? (
                 <div className="w-full overflow-hidden bg-black">
                   <Player
@@ -705,22 +715,36 @@ export function MoviePage() {
               ) : null}
             </div>
 
-            {canUseMainServer && (
-              <button
-                type="button"
-                onClick={() => handleServerChoice("main")}
-                className={cn(
-                  "mt-2 inline-flex items-center gap-1 text-[10px] font-semibold transition-colors",
-                  serverChoice === "main" ? "text-pink-300" : "text-white/60 hover:text-white"
-                )}
-              >
-                <Server className="w-3 h-3" /> Main Server
-              </button>
-            )}
+            <div className="mt-3 flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
+              {canUseMainServer && (
+                <button
+                  type="button"
+                  onClick={() => handleServerChoice("main")}
+                  className={cn("shrink-0 inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full border text-[11px] font-bold transition-all active:scale-95", serverChoice === "main" ? "bg-pink-500/20 border-pink-400/60 text-pink-100" : "bg-pink-500/10 border-pink-400/25 text-pink-200 hover:bg-pink-500/20")}
+                >
+                  <Server className="w-3.5 h-3.5" /> Main Server
+                </button>
+              )}
+              {epPageCount > 1 && Array.from({ length: epPageCount }).map((_, i) => {
+                const from = i * EP_PAGE_SIZE + 1;
+                const to = Math.min((i + 1) * EP_PAGE_SIZE, displayEpisodeList.length);
+                return (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => setEpPage(i)}
+                    className={cn("shrink-0 inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full border text-[11px] font-bold transition-all active:scale-95", i === safeEpPage ? "bg-pink-500 border-pink-500 text-white" : "bg-pink-500/10 border-pink-400/25 text-pink-200 hover:bg-pink-500/20")}
+                  >
+                    {from}-{to}
+                  </button>
+                );
+              })}
+            </div>
 
             {serverChoice && displayEpisodeList.length > 0 && (
-              <div className="mt-3 grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-12 gap-2">
-                {displayEpisodeList.map((ep: any, idx: number) => {
+              <div className="mt-2 grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-12 gap-2">
+                {pageEpisodes.map((ep: any, pIdx: number) => {
+                  const idx = epPageStart + pIdx;
                   const label = String(ep.episode_number ?? idx + 1);
                   const active = episodeList.findIndex((item: any) => item.id === ep.id) === selectedEpisode;
                   return (
@@ -731,10 +755,10 @@ export function MoviePage() {
                       onPointerDown={(event) => event.stopPropagation()}
                       onClick={(event) => { event.stopPropagation(); handleEpisodeClick(idx); }}
                       className={cn(
-                        "h-11 rounded-xl border text-[14px] font-extrabold tracking-wide transition-all duration-200 active:scale-95",
+                        "h-11 rounded-xl border text-[14px] font-bold transition-all duration-200 active:scale-95",
                         active
-                          ? "border-transparent bg-gradient-to-br from-purple-500 to-pink-500 text-white shadow-[0_6px_18px_-6px_rgba(236,72,153,0.7)] ring-1 ring-white/25"
-                          : "border-white/[0.08] bg-white/[0.06] text-white/80 hover:border-pink-400/50 hover:bg-pink-500/10 hover:text-white"
+                          ? "border-pink-500 bg-pink-500 text-white shadow-[0_6px_16px_-6px_rgba(236,72,153,0.8)]"
+                          : "border-pink-400/20 bg-pink-500/10 text-pink-100 hover:bg-pink-500/20"
                       )}
                       title={ep.title || `${isMovieQuality ? "Quality" : "Episode"} ${label}`}
                     >
