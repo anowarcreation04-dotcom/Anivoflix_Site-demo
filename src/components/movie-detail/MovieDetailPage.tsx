@@ -605,15 +605,15 @@ export function MoviePage() {
         <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-6">
           <button
             onClick={backToDetails}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/70 hover:text-pink-300 transition mb-4"
+            className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-white/70 hover:text-pink-300 transition mb-3"
           >
-            <ArrowLeft className="w-4 h-4" /> Back
+            <ArrowLeft className="w-3.5 h-3.5" /> Back
           </button>
 
           {episodeAction === "play" && (
-            <div ref={playerRef} className="w-full">
+            <div ref={playerRef} className="w-full -mx-4 sm:mx-0" style={{ width: "calc(100% + 2rem)" }}>
               {playing ? (
-                <div className="w-full rounded-2xl overflow-hidden bg-black border border-white/10">
+                <div className="w-full overflow-hidden bg-black">
                   <Player
                     key={`${id}-${selectedSeasonId || "main"}-${selectedEpisode}`}
                     movieId={id}
@@ -626,7 +626,7 @@ export function MoviePage() {
                   />
                 </div>
               ) : (
-                <div className="relative w-full aspect-video rounded-2xl overflow-hidden bg-black border border-white/10">
+                <div className="relative w-full aspect-video overflow-hidden bg-black">
                   {bg && <img src={bg} alt="" className="absolute inset-0 w-full h-full object-cover opacity-50" />}
                   <button
                     type="button"
@@ -634,8 +634,8 @@ export function MoviePage() {
                     aria-label="Play"
                     className="absolute inset-0 flex items-center justify-center"
                   >
-                    <span className="w-20 h-20 rounded-full bg-pink-500 text-black flex items-center justify-center shadow-xl active:scale-95 transition">
-                      <Play className="w-9 h-9 fill-current" />
+                    <span className="w-14 h-14 rounded-full bg-pink-500 text-black flex items-center justify-center shadow-xl active:scale-95 transition">
+                      <Play className="w-6 h-6 fill-current" />
                     </span>
                   </button>
                 </div>
@@ -643,30 +643,30 @@ export function MoviePage() {
             </div>
           )}
 
-          <h1 className="mt-5 text-2xl sm:text-4xl font-black tracking-tight">
+          <h1 className="mt-4 text-lg sm:text-3xl font-black tracking-tight">
             {episodeAction === "download" && <span className="text-pink-400">Download: </span>}
             {movie.title}
           </h1>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {movie.rating != null && (
-            <span className="px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wider bg-pink-400/15 text-pink-200 border border-pink-300/40 flex items-center gap-1"><Star className="w-3 h-3 fill-current" /> {movie.rating.toFixed(1)}</span>
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider bg-pink-400/15 text-pink-200 border border-pink-300/40 flex items-center gap-1"><Star className="w-2.5 h-2.5 fill-current" /> {movie.rating.toFixed(1)}</span>
           )}
-          {movie.year && <span className="px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wider border border-white/15 text-white/80 bg-white/5">{movie.year}</span>}
-          {movie.duration_minutes && <span className="px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wider border border-white/15 text-white/80 bg-white/5">{formatRuntime(movie.duration_minutes)}</span>}
-          {(movie as any).season && <span className="px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wider border border-white/15 text-white/80 bg-white/5 uppercase">{(movie as any).season}</span>}
-          {movie.languages && movie.languages.length > 0 && <span className="px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wider border border-white/15 text-white/80 bg-white/5 uppercase">{movie.languages.join(" / ")}</span>}
+          {movie.year && <span className="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider border border-white/15 text-white/80 bg-white/5">{movie.year}</span>}
+          {movie.duration_minutes && <span className="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider border border-white/15 text-white/80 bg-white/5">{formatRuntime(movie.duration_minutes)}</span>}
+          {(movie as any).season && <span className="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider border border-white/15 text-white/80 bg-white/5 uppercase">{(movie as any).season}</span>}
+          {movie.languages && movie.languages.length > 0 && <span className="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider border border-white/15 text-white/80 bg-white/5 uppercase">{movie.languages.join(" / ")}</span>}
         </div>
               {episodeAction && (
-                <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.035] p-3 sm:p-4">
-                  <p className="text-[10px] sm:text-xs font-black uppercase tracking-[0.2em] text-white/80 mb-3">{episodeAction === "play" ? "Play Server" : "Download Server"}</p>
+                <div className="mt-4 rounded-xl border border-white/10 bg-white/[0.035] p-2.5 sm:p-3">
+                  <p className="text-[9px] font-black uppercase tracking-[0.18em] text-white/70 mb-2">{episodeAction === "play" ? "Play Server" : "Download Server"}</p>
                   <div className="flex flex-wrap gap-2">
                     {canUseMainServer && (
                     <button
                       type="button"
                       onClick={() => handleServerChoice("main")}
-                      className={cn("inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-xs font-black transition-all", serverChoice === "main" ? "border-purple-300/70 bg-gradient-to-r from-purple-600/80 to-pink-500/80 text-white" : "border-white/10 bg-white/[0.045] text-white/75 hover:border-purple-400/60 hover:text-white")}
+                      className={cn("inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[11px] font-bold transition-all", serverChoice === "main" ? "border-purple-300/70 bg-gradient-to-r from-purple-600/80 to-pink-500/80 text-white" : "border-white/10 bg-white/[0.045] text-white/75 hover:border-purple-400/60 hover:text-white")}
                     >
-                      <Server className="w-4 h-4" /> Main Server
+                      <Server className="w-3.5 h-3.5" /> Main Server
                     </button>
                     )}
                   </div>
@@ -677,16 +677,16 @@ export function MoviePage() {
       )}
 
       {isEpisodeContent && seasons.length > 0 && (
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-5">
-          <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-3 sm:p-4 shadow-[0_15px_50px_rgba(0,0,0,0.25)]">
-            <p className="text-[11px] sm:text-xs font-black uppercase tracking-[0.2em] text-white/85 mb-3">Seasons</p>
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-3">
+          <div className="rounded-xl border border-white/10 bg-white/[0.035] p-2.5 sm:p-3">
+            <p className="text-[9px] font-black uppercase tracking-[0.18em] text-white/70 mb-2">Seasons</p>
             <div className="flex flex-wrap gap-2">
               {seasons.map((season: any, index: number) => {
                 const active = season.id === selectedSeason?.id;
                 const label = season.title || `Season ${season.season_number ?? index + 1}`;
                 return <button key={season.id || index} type="button"
                   onClick={() => setSelectedSeasonId(season.id)}
-                  className={cn("px-4 py-2 rounded-lg border text-xs font-black transition-all", active ? "border-purple-300/70 bg-gradient-to-r from-purple-600/80 to-pink-500/80 text-white shadow-[0_0_18px_rgba(168,85,247,0.35)]" : "border-white/10 bg-white/[0.045] text-white/70 hover:border-purple-400/60 hover:text-white")}
+                  className={cn("px-3 py-1.5 rounded-md border text-[11px] font-bold transition-all", active ? "border-purple-300/70 bg-gradient-to-r from-purple-600/80 to-pink-500/80 text-white shadow-[0_0_18px_rgba(168,85,247,0.35)]" : "border-white/10 bg-white/[0.045] text-white/70 hover:border-purple-400/60 hover:text-white")}
                 >{label}</button>;
               })}
             </div>
@@ -695,25 +695,25 @@ export function MoviePage() {
       )}
 
       {episodeAction && serverChoice && isEpisodeContent && displayEpisodeList.length > 0 && (
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 py-5">
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 py-3">
 
 
-          <div className="rounded-2xl border border-white/10 bg-white/[0.035] backdrop-blur-none p-3 sm:p-4 shadow-[0_15px_50px_rgba(0,0,0,0.35)]">
-            <div className="flex items-center justify-between gap-3 mb-3">
+          <div className="rounded-xl border border-white/10 bg-white/[0.035] backdrop-blur-none p-2.5 sm:p-3">
+            <div className="flex items-center justify-between gap-3 mb-2">
               <div>
-                <p className="text-[11px] sm:text-xs font-black uppercase tracking-[0.2em] text-white/85">
+                <p className="text-[9px] font-black uppercase tracking-[0.18em] text-white/70">
                   {isMovieQuality
                     ? (episodeAction === "play" ? "Quality" : "Download Quality")
                     : (episodeAction === "play" ? "Episodes" : "Download Episodes")}
                 </p>
-                <p className="text-[9px] sm:text-[10px] text-white/35 mt-1">
+                <p className="text-[9px] text-white/35 mt-0.5">
                   {isMovieQuality
                     ? (episodeAction === "play" ? "Select a quality to start watching." : "Select a quality to download.")
                     : (episodeAction === "play" ? "Select an episode to start watching." : "Select an episode to download.")}
                 </p>
               </div>
             </div>
-            <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-2">
+            <div className="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-12 gap-1.5">
               {displayEpisodeList.map((ep: any, idx: number) => {
                 const label = String(ep.episode_number ?? idx + 1);
                 const active = episodeList.findIndex((item: any) => item.id === ep.id) === selectedEpisode;
@@ -725,7 +725,7 @@ export function MoviePage() {
                     onPointerDown={(event) => event.stopPropagation()}
                     onClick={(event) => { event.stopPropagation(); handleEpisodeClick(idx); }}
                     className={cn(
-                      "relative h-10 sm:h-11 rounded-lg border text-[10px] sm:text-[11px] font-black tracking-wider transition-all duration-200 overflow-hidden",
+                      "relative h-8 rounded-md border text-[10px] font-bold tracking-wider transition-all duration-200 overflow-hidden",
                       active
                         ? "border-purple-300/70 bg-gradient-to-r from-purple-600/80 to-pink-500/80 text-white shadow-[0_0_22px_rgba(168,85,247,0.5)]"
                         : "border-white/10 bg-white/[0.045] text-white/70 hover:border-purple-400/60 hover:bg-purple-500/10 hover:text-white hover:shadow-[0_0_18px_rgba(168,85,247,0.3)]"
