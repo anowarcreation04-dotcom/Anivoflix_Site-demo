@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Plus, Pencil, Trash2, LayoutDashboard, Film, Tv, Users, Tag, ChevronRight, Settings, PlusCircle, Server, List, Menu, X, PlayCircle, Megaphone, Search, RotateCcw, CheckCircle2, Eye, Link2 } from "lucide-react";
+import { Plus, Pencil, Trash2, LayoutDashboard, Film, Tv, Users, Tag, ChevronRight, Settings, PlusCircle, Server, List, Menu, X, PlayCircle, Megaphone, Search, RotateCcw, CheckCircle2, Eye, Link2, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -31,6 +31,7 @@ import {
 
 import { fetchMovies, GENRES, LANGUAGES, type Movie, type ContentType, movieCache, moviesListCache } from "@/lib/movies";
 import { NoticeManager } from "@/components/NoticeManager";
+import { AdminComments } from "@/components/AdminComments";
 import { fetchAds, saveAd, type AdSetting } from "@/lib/ads";
 import { fetchAutoDescription, saveAutoDescription, fetchPlayerSandbox, savePlayerSandbox } from "@/lib/notices";
 
@@ -41,7 +42,7 @@ export const Route = createFileRoute("/adminpanell")({
   component: AdminContent,
 });
 
-type Tab = "dashboard" | "movies" | "series" | "anime" | "tv-shows" | "mini-drama" | "serial" | "stars" | "categories" | "settings" | "ads" | "notices";
+type Tab = "dashboard" | "movies" | "series" | "anime" | "tv-shows" | "mini-drama" | "serial" | "stars" | "categories" | "settings" | "ads" | "notices" | "comments";
 
 // Default public site domain used to build shareable links for posts.
 // The admin can change it from Settings > Share Link Domain.
@@ -714,6 +715,7 @@ export function AdminContent() {
               <NavItem active={activeTab === "categories"} icon={<Tag size={14} />} label="Categories" onClick={() => { setActiveTab("categories"); setIsSidebarOpen(false); }} />
               <NavItem active={activeTab === "settings"} icon={<Settings size={14} />} label="Site Settings" onClick={() => { setActiveTab("settings"); setIsSidebarOpen(false); }} />
               <NavItem active={activeTab === "notices"} icon={<Megaphone size={14} />} label="Notices" onClick={() => { setActiveTab("notices"); setIsSidebarOpen(false); }} />
+              <NavItem active={activeTab === "comments"} icon={<MessageCircle size={14} />} label="Comments" onClick={() => { setActiveTab("comments"); setIsSidebarOpen(false); }} />
               <NavItem active={activeTab === "ads"} icon={<Megaphone size={14} />} label="Ads Management" onClick={() => { setActiveTab("ads"); setIsSidebarOpen(false); }} />
             </nav>
 
@@ -737,7 +739,7 @@ export function AdminContent() {
               </div>
             </div>
             
-            {activeTab !== "dashboard" && activeTab !== "categories" && activeTab !== "settings" && activeTab !== "ads" && activeTab !== "notices" && (
+            {activeTab !== "dashboard" && activeTab !== "categories" && activeTab !== "settings" && activeTab !== "ads" && activeTab !== "notices" && activeTab !== "comments" && (
               <div className="flex items-center gap-2">
                 <Button 
                   onClick={() => {
@@ -1119,6 +1121,8 @@ export function AdminContent() {
           )}
 
           {activeTab === "notices" && <NoticeManager />}
+
+          {activeTab === "comments" && <AdminComments />}
 
           {activeTab === "ads" && (
             <div className="space-y-6">
