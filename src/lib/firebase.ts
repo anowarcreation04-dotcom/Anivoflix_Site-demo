@@ -1,5 +1,6 @@
 import { initializeApp, getApps } from "firebase/app";
 import { getFirestore } from "firebase/firestore";
+import { getAuth } from "firebase/auth";
 import { getMessaging, getToken, onMessage } from "firebase/messaging";
 
 const firebaseConfig = {
@@ -14,6 +15,8 @@ const firebaseConfig = {
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
 
 export const db = getFirestore(app);
+// Auth only exists in the browser (the server render has no signed-in user).
+export const auth = typeof window !== "undefined" ? getAuth(app) : null;
 export const messaging = typeof window !== "undefined" ? getMessaging(app) : null;
 
 export const requestForToken = async () => {
