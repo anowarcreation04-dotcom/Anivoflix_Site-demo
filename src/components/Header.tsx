@@ -4,7 +4,7 @@ import { Search, Menu, Shield, Upload, Home, Film, Tv, Settings, Info, Mail, Sun
 // Firebase transition in progress
 
 import { onAuthStateChanged } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { auth, isAdminUser } from "@/lib/firebase";
 import { useTheme } from "@/lib/theme";
 import { fetchSearchMovies, type Movie } from "@/lib/movies";
 import { Button } from "@/components/ui/button";
@@ -19,7 +19,7 @@ export function Header() {
 
   useEffect(() => {
     if (!auth) return;
-    return onAuthStateChanged(auth, (user) => setIsAdmin(Boolean(user)));
+    return onAuthStateChanged(auth, (user) => setIsAdmin(isAdminUser(user)));
   }, []);
 
   const { theme, toggle: toggleTheme } = useTheme();
