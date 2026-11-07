@@ -10,7 +10,8 @@ import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { db } from "@/lib/firebase";
+import { db, auth } from "@/lib/firebase";
+import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { 
   collection, 
   getDocs, 
@@ -86,7 +87,9 @@ export function AdminContent() {
   const [searchQuery, setSearchQuery] = useState("");
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isUnlocked, setIsUnlocked] = useState(false);
-  const [credentials, setCredentials] = useState({ username: "", password: "" });
+  const [authReady, setAuthReady] = useState(false);
+  const [loggingIn, setLoggingIn] = useState(false);
+  const [credentials, setCredentials] = useState({ email: "", password: "" });
   const qc = useQueryClient();
   const [socialLinks, setSocialLinks] = useState({
     facebook: "https://facebook.com/groups/DramaWorldBD",
@@ -274,47 +277,46 @@ export function AdminContent() {
     }
   });
 
+  // Real sign-in state comes from Firebase Auth. Nothing is stored by hand,
+  // so a visitor cannot unlock the panel by editing localStorage.
   useEffect(() => {
-    // Bump the session key whenever admin credentials are changed so an
-    // older browser session cannot remain unlocked with the previous login.
-    const ADMIN_SESSION_VERSION = "2";
-    if (localStorage.getItem("admin_session_version") !== ADMIN_SESSION_VERSION) {
-      localStorage.removeItem("admin_unlocked");
-      localStorage.removeItem("admin_last_login");
-      localStorage.setItem("admin_session_version", ADMIN_SESSION_VERSION);
-    }
+    // Remove the old fake-session keys left by the previous login.
+    localStorage.removeItem("admin_unlocked");
+    localStorage.removeItem("admin_last_login");
+    localStorage.removeItem("admin_session_version");
 
-    const unlocked = localStorage.getItem("admin_unlocked") === "true";
-    const lastLogin = localStorage.getItem("admin_last_login");
-    const now = Date.now();
-    
-    // Auto-login if session is less than 30 days old
-    if (unlocked && lastLogin && now - parseInt(lastLogin) < 30 * 24 * 60 * 60 * 1000) {
-      setIsUnlocked(true);
-    } else {
-      localStorage.removeItem("admin_unlocked");
-      localStorage.removeItem("admin_last_login");
-    }
+    if (!auth) return;
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      setIsUnlocked(Boolean(user));
+      setAuthReady(true);
+    });
+    return unsubscribe;
   }, []);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    // SECURITY: Simple string comparison for admin panel access.
-    // In a production app, use Firebase Auth with custom claims.
-    const isValid = credentials.username === "Anowar" && credentials.password === "Anowar3.0@";
-    if (isValid) {
-      setIsUnlocked(true);
-      localStorage.setItem("admin_unlocked", "true");
-      localStorage.setItem("admin_last_login", Date.now().toString());
-      localStorage.setItem("admin_session_version", "2");
-    } else {
-      toast.error("Invalid credentials");
+    if (!auth || loggingIn) return;
+    setLoggingIn(true);
+    try {
+      await signInWithEmailAndPassword(auth, credentials.email.trim(), credentials.password);
+      setCredentials({ email: "", password: "" });
+    } catch (error) {
+      console.error("Admin login failed:", error);
+      toast.error("Invalid email or password");
+    } finally {
+      setLoggingIn(false);
     }
+  };
+
+  const handleLogout = async () => {
+    if (auth) await signOut(auth);
+    qc.clear();
   };
 
   const { data: movies = [], isLoading: isLoadingMovies } = useQuery({ 
     queryKey: ["admin_movies"], 
     queryFn: () => fetchMovies({ onlyPublished: false, limitCount: 1000 }),
+    enabled: isUnlocked, // Only load admin data after a real sign-in
     staleTime: 0, // Always get fresh data in admin panel
   });
 
@@ -324,30 +326,37 @@ export function AdminContent() {
     setBulkDownload("");
   }, [movieDialog.open, movieDialog.draft.id]);
 
+  if (!authReady) return (
+    <div className="min-h-screen flex items-center justify-center bg-[#050505] text-white/50 text-sm">Loading...</div>
+  );
+
   if (!isUnlocked) return (
     <div className="min-h-screen flex items-center justify-center p-4 bg-[#050505]">
       <form onSubmit={handleLogin} className="space-y-6 w-full max-w-sm p-8 bg-white/5 rounded-2xl border border-white/10 backdrop-blur-none">
         <div className="text-center space-y-2">
           <h1 className="text-2xl font-bold bg-gradient-to-r from-purple-400 to-pink-500 bg-clip-text text-transparent">Admin Access</h1>
-          <p className="text-sm text-white/50">Enter credentials to manage AnivoFlix</p>
+          <p className="text-sm text-white/50">Sign in to manage AnivoFlix</p>
         </div>
         <div className="space-y-4">
           <Input 
-            placeholder="Username" 
+            placeholder="Email" 
+            type="email"
+            autoComplete="username"
             className="bg-white/5 border-white/10 h-12"
-            value={credentials.username} 
-            onChange={(e) => setCredentials(s => ({ ...s, username: e.target.value }))} 
+            value={credentials.email} 
+            onChange={(e) => setCredentials(s => ({ ...s, email: e.target.value }))} 
           />
           <Input 
             placeholder="Password" 
             type="password" 
+            autoComplete="current-password"
             className="bg-white/5 border-white/10 h-12"
             value={credentials.password} 
             onChange={(e) => setCredentials(s => ({ ...s, password: e.target.value }))} 
           />
         </div>
-        <Button className="w-full h-12 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 font-bold transition-all duration-300">
-          Unlock Console
+        <Button disabled={loggingIn} className="w-full h-12 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 font-bold transition-all duration-300">
+          {loggingIn ? "Signing in..." : "Unlock Console"}
         </Button>
       </form>
     </div>
@@ -713,11 +722,7 @@ export function AdminContent() {
             </nav>
 
             <div className="mt-auto space-y-2">
-              <Button variant="ghost" className="w-full justify-start text-white/60 hover:text-white hover:bg-white/5" onClick={() => { 
-                localStorage.removeItem("admin_unlocked"); 
-                localStorage.removeItem("admin_last_login");
-                window.location.reload(); 
-              }}>
+              <Button variant="ghost" className="w-full justify-start text-white/60 hover:text-white hover:bg-white/5" onClick={handleLogout}>
                 <Settings size={18} className="mr-2" /> Log Out
               </Button>
             </div>
