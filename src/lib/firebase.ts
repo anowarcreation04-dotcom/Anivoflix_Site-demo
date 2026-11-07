@@ -20,7 +20,7 @@ export const auth = typeof window !== "undefined" ? getAuth(app) : null;
 
 // The only Google account allowed into the admin panel.
 // Must be the same email that is written in firestore.rules.
-export const ADMIN_EMAIL = "PASTE_YOUR_GMAIL_HERE";
+export const ADMIN_EMAIL = "mranowarhossain999@gmail.com";
 
 export const isAdminUser = (user: User | null | undefined): boolean =>
   Boolean(user && user.emailVerified && user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase());
