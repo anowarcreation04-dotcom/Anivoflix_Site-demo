@@ -719,7 +719,7 @@ export function MoviePage() {
             )}
 
             {serverChoice && displayEpisodeList.length > 0 && (
-              <div className="mt-2 grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-12 gap-1.5">
+              <div className="mt-3 grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-12 gap-2">
                 {displayEpisodeList.map((ep: any, idx: number) => {
                   const label = String(ep.episode_number ?? idx + 1);
                   const active = episodeList.findIndex((item: any) => item.id === ep.id) === selectedEpisode;
@@ -731,10 +731,10 @@ export function MoviePage() {
                       onPointerDown={(event) => event.stopPropagation()}
                       onClick={(event) => { event.stopPropagation(); handleEpisodeClick(idx); }}
                       className={cn(
-                        "h-8 rounded-md border text-[10px] font-bold tracking-wider transition-all",
+                        "h-11 rounded-xl border text-[14px] font-extrabold tracking-wide transition-all duration-200 active:scale-95",
                         active
-                          ? "border-pink-400/70 bg-pink-500 text-black"
-                          : "border-white/10 bg-white/[0.045] text-white/70 hover:border-pink-400/60 hover:text-white"
+                          ? "border-transparent bg-gradient-to-br from-purple-500 to-pink-500 text-white shadow-[0_6px_18px_-6px_rgba(236,72,153,0.7)] ring-1 ring-white/25"
+                          : "border-white/[0.08] bg-white/[0.06] text-white/80 hover:border-pink-400/50 hover:bg-pink-500/10 hover:text-white"
                       )}
                       title={ep.title || `${isMovieQuality ? "Quality" : "Episode"} ${label}`}
                     >
