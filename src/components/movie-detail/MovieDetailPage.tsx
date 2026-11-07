@@ -777,9 +777,11 @@ export function MoviePage() {
       )}
 
       {episodeAction && (
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 pb-5">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 pb-5 flex justify-center">
           {showComments ? (
-            <CommentsSection movieId={id} onClose={() => setShowComments(false)} />
+            <div className="w-full">
+              <CommentsSection movieId={id} onClose={() => setShowComments(false)} />
+            </div>
           ) : (
             <button
               type="button"

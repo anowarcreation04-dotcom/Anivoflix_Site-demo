@@ -12,6 +12,7 @@ import {
   addDoc,
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDocs,
   increment,
@@ -20,6 +21,7 @@ import {
   query,
   serverTimestamp,
   startAfter,
+  updateDoc,
   writeBatch,
   type DocumentData,
   type QueryDocumentSnapshot,
@@ -44,6 +46,7 @@ type CommentItem = {
   text: string;
   created_at: Date | null;
   reply_count: number;
+  reacts: Record<string, string>; // { [userId]: reactionKey }
 };
 type ReplyItem = Omit<CommentItem, "reply_count">;
 
@@ -76,6 +79,7 @@ function toComment(d: QueryDocumentSnapshot<DocumentData>): CommentItem {
     text: x.text ?? "",
     created_at: readDate(x.created_at),
     reply_count: typeof x.reply_count === "number" ? x.reply_count : 0,
+    reacts: x.reacts && typeof x.reacts === "object" ? (x.reacts as Record<string, string>) : {},
   };
 }
 
@@ -87,6 +91,62 @@ function Avatar({ name, photo }: { name: string; photo: string | null }) {
     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-purple-600 to-pink-500 text-xs font-bold text-white">
       {(name || "U").charAt(0).toUpperCase()}
     </span>
+  );
+}
+
+const REACTIONS = [
+  { key: "like", emoji: "👍" },
+  { key: "love", emoji: "❤️" },
+  { key: "haha", emoji: "😂" },
+  { key: "wow", emoji: "😮" },
+  { key: "sad", emoji: "😢" },
+] as const;
+
+function ReactionBar({
+  reacts,
+  uid,
+  onReact,
+}: {
+  reacts: Record<string, string>;
+  uid: string | null;
+  onReact: (key: string) => void;
+}) {
+  const counts: Record<string, number> = {};
+  Object.values(reacts).forEach((v) => {
+    counts[v] = (counts[v] ?? 0) + 1;
+  });
+  const mine = uid ? reacts[uid] : undefined;
+
+  return (
+    <div className="mt-1.5 flex flex-wrap items-center gap-1">
+      {REACTIONS.map((r) => {
+        const n = counts[r.key] ?? 0;
+        const active = mine === r.key;
+        return (
+          <button
+            key={r.key}
+            type="button"
+            onClick={() => onReact(r.key)}
+            aria-label={r.key}
+            aria-pressed={active}
+            className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 leading-none transition active:scale-90 ${
+              active
+                ? "border-pink-400/60 bg-pink-500/20 text-white"
+                : n > 0
+                  ? "border-white/15 bg-white/[0.06] text-white/80"
+                  : "border-transparent bg-white/[0.03] text-white/60 hover:bg-white/10"
+            }`}
+          >
+            <span className="text-[13px]">{r.emoji}</span>
+            {n > 0 && (
+              <span style={BODY_FONT} className="text-[11px] font-bold">
+                {toBn(n)}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -269,7 +329,7 @@ export function CommentsSection({ movieId, onClose }: { movieId: string; onClose
         created_at: serverTimestamp(),
       });
       lastPostRef.current = Date.now();
-      setComments((prev) => [{ id: ref.id, ...author, text: clean, created_at: new Date(), reply_count: 0 }, ...prev]);
+      setComments((prev) => [{ id: ref.id, ...author, text: clean, created_at: new Date(), reply_count: 0, reacts: {} }, ...prev]);
       return true;
     } catch (error) {
       console.error("Failed to post comment:", error);
@@ -294,7 +354,7 @@ export function CommentsSection({ movieId, onClose }: { movieId: string; onClose
       lastPostRef.current = Date.now();
       setReplies((prev) => ({
         ...prev,
-        [parentId]: [...(prev[parentId] ?? []), { id: replyRef.id, ...author, text: clean, created_at: new Date() }],
+        [parentId]: [...(prev[parentId] ?? []), { id: replyRef.id, ...author, text: clean, created_at: new Date(), reacts: {} }],
       }));
       setComments((prev) => prev.map((c) => (c.id === parentId ? { ...c, reply_count: c.reply_count + 1 } : c)));
       setReplyTo(null);
@@ -351,6 +411,60 @@ export function CommentsSection({ movieId, onClose }: { movieId: string; onClose
     } catch (error) {
       console.error("Failed to delete reply:", error);
       toast.error("মোছা যায়নি");
+    }
+  };
+
+  const nextReacts = (reacts: Record<string, string>, uid: string, type: string) => {
+    const next = { ...reacts };
+    if (next[uid] === type) delete next[uid];
+    else next[uid] = type;
+    return next;
+  };
+
+  const reactComment = async (c: CommentItem, type: string) => {
+    if (!services) return;
+    if (!user) {
+      toast.error("রিয়েক্ট দিতে আগে লগইন করুন");
+      handleLogin();
+      return;
+    }
+    const before = c.reacts;
+    const next = nextReacts(before, user.uid, type);
+    setComments((prev) => prev.map((x) => (x.id === c.id ? { ...x, reacts: next } : x)));
+    try {
+      await updateDoc(doc(services.db, `${commentsPath}/${c.id}`), {
+        [`reacts.${user.uid}`]: next[user.uid] ?? deleteField(),
+      });
+    } catch (error) {
+      console.error("Failed to react:", error);
+      setComments((prev) => prev.map((x) => (x.id === c.id ? { ...x, reacts: before } : x)));
+      toast.error("রিয়েক্ট করা যায়নি");
+    }
+  };
+
+  const reactReply = async (parentId: string, r: ReplyItem, type: string) => {
+    if (!services) return;
+    if (!user) {
+      toast.error("রিয়েক্ট দিতে আগে লগইন করুন");
+      handleLogin();
+      return;
+    }
+    const before = r.reacts;
+    const next = nextReacts(before, user.uid, type);
+    const setFor = (reacts: Record<string, string>) =>
+      setReplies((prev) => ({
+        ...prev,
+        [parentId]: (prev[parentId] ?? []).map((x) => (x.id === r.id ? { ...x, reacts } : x)),
+      }));
+    setFor(next);
+    try {
+      await updateDoc(doc(services.db, `${commentsPath}/${parentId}/replies/${r.id}`), {
+        [`reacts.${user.uid}`]: next[user.uid] ?? deleteField(),
+      });
+    } catch (error) {
+      console.error("Failed to react:", error);
+      setFor(before);
+      toast.error("রিয়েক্ট করা যায়নি");
     }
   };
 
@@ -419,6 +533,8 @@ export function CommentsSection({ movieId, onClose }: { movieId: string; onClose
                     <p style={BODY_FONT} className="mt-0.5 whitespace-pre-line break-words text-[13px] leading-[1.55] text-white/80">
                       {c.text}
                     </p>
+
+                    <ReactionBar reacts={c.reacts} uid={user?.uid ?? null} onReact={(k) => reactComment(c, k)} />
 
                     <div className="mt-1 flex flex-wrap items-center gap-3">
                       <button
@@ -493,6 +609,7 @@ export function CommentsSection({ movieId, onClose }: { movieId: string; onClose
                               <p style={BODY_FONT} className="mt-0.5 whitespace-pre-line break-words text-[12.5px] leading-[1.55] text-white/80">
                                 {r.text}
                               </p>
+                              <ReactionBar reacts={r.reacts} uid={user?.uid ?? null} onReact={(k) => reactReply(c.id, r, k)} />
                             </div>
                           </div>
                         ))}
