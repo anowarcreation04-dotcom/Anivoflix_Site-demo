@@ -315,7 +315,6 @@ export function MoviePage() {
     setSelectedEpisode(0);
     setPlaying(false);
     setServerChoice(null);
-    if (selectedSeasonId) setEpisodeAction(null);
   }, [selectedSeasonId]);
 
   // Count a view once per visitor per post per day (guarded via
@@ -349,7 +348,7 @@ export function MoviePage() {
   const startPlaying = (episodeIndex = selectedEpisode) => {
     setSelectedEpisode(episodeIndex);
     setPlaying(true);
-    if (isEpisodeContent && episodeList.length > 0) setEpisodeAction("play");
+    setEpisodeAction("play");
     setTimeout(() => playerRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
   };
 
@@ -382,6 +381,14 @@ export function MoviePage() {
   }, [episodeAction, serverChoice, canUseMainServer]);
 
   const handlePlayClick = () => chooseAction("play");
+
+  const backToDetails = () => {
+    setPlaying(false);
+    setEpisodeAction(null);
+    setServerChoice(null);
+    setSelectedEpisode(0);
+    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+  };
 
   const handleDownloadClick = () => {
     if (isEpisodeContent && episodeList.length > 0) {
@@ -427,6 +434,11 @@ export function MoviePage() {
         window.open(url, "_blank", "noopener,noreferrer")
       );
     }
+  };
+
+  const handleBigPlay = () => {
+    if (isEpisodeContent && episodeList.length > 0) handleEpisodeClick(0);
+    else handleServerChoice("main");
   };
 
   const toggleWatchlist = async () => {
@@ -481,6 +493,7 @@ export function MoviePage() {
       <Header />
 
       {/* HERO: big poster + info + Play / Download */}
+      {!episodeAction && (
       <section className="relative">
         {bg && (
           <div className="absolute inset-0 -z-0 overflow-hidden">
@@ -577,8 +590,74 @@ export function MoviePage() {
 
 
 
+              {hasResume && savedDur > 0 && (
+                <p className="mt-3 text-xs text-white/50">
+                  You left off at {formatTime(savedPos)} / {formatTime(savedDur)}
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+      )}
+
+      {episodeAction && (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-6">
+          <button
+            onClick={backToDetails}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/70 hover:text-pink-300 transition mb-4"
+          >
+            <ArrowLeft className="w-4 h-4" /> Back
+          </button>
+
+          {episodeAction === "play" && (
+            <div ref={playerRef} className="w-full">
+              {playing ? (
+                <div className="w-full rounded-2xl overflow-hidden bg-black border border-white/10">
+                  <Player
+                    key={`${id}-${selectedSeasonId || "main"}-${selectedEpisode}`}
+                    movieId={id}
+                    movieData={movie}
+                    episodeList={episodeList}
+                    userId={user?.id}
+                    startAt={hasResume && selectedEpisode === 0 ? savedPos : 0}
+                    posterUrl={movie.backdrop_url ?? movie.poster_url ?? undefined}
+                    initialEpisode={selectedEpisode}
+                  />
+                </div>
+              ) : (
+                <div className="relative w-full aspect-video rounded-2xl overflow-hidden bg-black border border-white/10">
+                  {bg && <img src={bg} alt="" className="absolute inset-0 w-full h-full object-cover opacity-50" />}
+                  <button
+                    type="button"
+                    onClick={handleBigPlay}
+                    aria-label="Play"
+                    className="absolute inset-0 flex items-center justify-center"
+                  >
+                    <span className="w-20 h-20 rounded-full bg-pink-500 text-black flex items-center justify-center shadow-xl active:scale-95 transition">
+                      <Play className="w-9 h-9 fill-current" />
+                    </span>
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          <h1 className="mt-5 text-2xl sm:text-4xl font-black tracking-tight">
+            {episodeAction === "download" && <span className="text-pink-400">Download: </span>}
+            {movie.title}
+          </h1>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {movie.rating != null && (
+            <span className="px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wider bg-pink-400/15 text-pink-200 border border-pink-300/40 flex items-center gap-1"><Star className="w-3 h-3 fill-current" /> {movie.rating.toFixed(1)}</span>
+          )}
+          {movie.year && <span className="px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wider border border-white/15 text-white/80 bg-white/5">{movie.year}</span>}
+          {movie.duration_minutes && <span className="px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wider border border-white/15 text-white/80 bg-white/5">{formatRuntime(movie.duration_minutes)}</span>}
+          {(movie as any).season && <span className="px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wider border border-white/15 text-white/80 bg-white/5 uppercase">{(movie as any).season}</span>}
+          {movie.languages && movie.languages.length > 0 && <span className="px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wider border border-white/15 text-white/80 bg-white/5 uppercase">{movie.languages.join(" / ")}</span>}
+        </div>
               {episodeAction && (
-                <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.035] p-3 sm:p-4">
+                <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.035] p-3 sm:p-4">
                   <p className="text-[10px] sm:text-xs font-black uppercase tracking-[0.2em] text-white/80 mb-3">{episodeAction === "play" ? "Play Server" : "Download Server"}</p>
                   <div className="flex flex-wrap gap-2">
                     {canUseMainServer && (
@@ -594,32 +673,7 @@ export function MoviePage() {
                 </div>
               )}
 
-              {hasResume && savedDur > 0 && (
-                <p className="mt-3 text-xs text-white/50">
-                  You left off at {formatTime(savedPos)} / {formatTime(savedDur)}
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Player stays above the persistent episode controls. */}
-      {playing && (
-        <div ref={playerRef} className="w-full bg-black border-y border-white/10">
-          <div className="max-w-7xl mx-auto">
-            <Player
-              key={`${id}-${selectedSeasonId || "main"}-${selectedEpisode}`}
-              movieId={id}
-              movieData={movie}
-              episodeList={episodeList}
-              userId={user?.id}
-              startAt={hasResume && selectedEpisode === 0 ? savedPos : 0}
-              posterUrl={movie.backdrop_url ?? movie.poster_url ?? undefined}
-              initialEpisode={selectedEpisode}
-            />
-          </div>
-        </div>
+        </section>
       )}
 
       {isEpisodeContent && seasons.length > 0 && (
@@ -686,6 +740,12 @@ export function MoviePage() {
             </div>
           </div>
         </section>
+      )}
+
+      {episodeAction && (
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 pb-5">
+          <DescriptionBox text={movie.description ?? ""} />
+        </div>
       )}
 
       {/* Related posts stay directly below the Player / Download controls. */}
