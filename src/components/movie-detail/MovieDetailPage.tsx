@@ -1,9 +1,10 @@
 import { DescriptionBox } from "./DescriptionBox";
+import { CommentsSection } from "./CommentsSection";
 import { fetchPlayerSandbox } from "@/lib/notices";
 import { useParams, useRouter, useLoaderData } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { Star, Bookmark, BookmarkCheck, RotateCcw, Share2, Play, Download, ArrowLeft, Server, Smartphone, Minimize } from "lucide-react";
+import { Star, Bookmark, BookmarkCheck, RotateCcw, Share2, Play, Download, ArrowLeft, Server, Smartphone, Minimize, MessageCircle } from "lucide-react";
 import { Header } from "@/components/Header";
 import { MovieCard } from "@/components/MovieCard";
 import { fetchMovie, fetchMovies, incrementMovieView, subscribeToMovie } from "@/lib/movies";
@@ -146,6 +147,9 @@ export function MoviePage() {
 
   const [playing, setPlaying] = useState(false);
   const [episodeAction, setEpisodeAction] = useState<"play" | "download" | null>(initialViewState.episodeAction);
+  // When true, the episode buttons are hidden and the comment section is shown.
+  const [showComments, setShowComments] = useState(false);
+  useEffect(() => { setShowComments(false); }, [episodeAction]);
   const [serverChoice, setServerChoice] = useState<"main" | null>(initialViewState.serverChoice);
   const [directLinks, setDirectLinks] = useState<{ player: string | null; download: string | null }>({
     player: DEFAULT_DIRECT_LINK_PLAYER,
@@ -666,7 +670,7 @@ export function MoviePage() {
           {(movie as any).season && <span className="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider border border-white/15 text-white/80 bg-white/5 uppercase">{(movie as any).season}</span>}
           {movie.languages && movie.languages.length > 0 && <span className="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider border border-white/15 text-white/80 bg-white/5 uppercase">{movie.languages.join(" / ")}</span>}
         </div>
-              {episodeAction && !isEpisodeContent && (
+              {episodeAction && !isEpisodeContent && !showComments && (
                 <div className="mt-4 rounded-xl border border-white/10 bg-white/[0.035] p-2.5 sm:p-3">
                   <p className="text-[9px] font-black uppercase tracking-[0.18em] text-white/70 mb-2">{episodeAction === "play" ? "Play Server" : "Download Server"}</p>
                   <div className="flex flex-wrap gap-2">
@@ -686,7 +690,7 @@ export function MoviePage() {
         </section>
       )}
 
-      {episodeAction && isEpisodeContent && (
+      {episodeAction && isEpisodeContent && !showComments && (
         <section className="max-w-7xl mx-auto px-4 sm:px-6 py-3">
           <div className="rounded-xl border border-white/10 bg-white/[0.035] p-2.5 sm:p-3">
             <div className="flex items-center justify-between gap-3">
@@ -774,7 +778,17 @@ export function MoviePage() {
 
       {episodeAction && (
         <div className="max-w-7xl mx-auto px-4 sm:px-6 pb-5">
-          <DescriptionBox text={movie.description ?? ""} />
+          {showComments ? (
+            <CommentsSection movieId={id} onClose={() => setShowComments(false)} />
+          ) : (
+            <button
+              type="button"
+              onClick={() => setShowComments(true)}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white bg-gradient-to-r from-purple-600 to-pink-500 shadow-[0_10px_30px_-12px_rgba(168,85,247,0.7)] active:scale-95 transition-all"
+            >
+              <MessageCircle className="w-4 h-4" /> Comment করুন
+            </button>
+          )}
         </div>
       )}
 
