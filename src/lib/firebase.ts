@@ -1,6 +1,6 @@
 import { initializeApp, getApps } from "firebase/app";
 import { getFirestore } from "firebase/firestore";
-import { getAuth } from "firebase/auth";
+import { getAuth, type User } from "firebase/auth";
 import { getMessaging, getToken, onMessage } from "firebase/messaging";
 
 const firebaseConfig = {
@@ -17,6 +17,13 @@ const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0
 export const db = getFirestore(app);
 // Auth only exists in the browser (the server render has no signed-in user).
 export const auth = typeof window !== "undefined" ? getAuth(app) : null;
+
+// The only Google account allowed into the admin panel.
+// Must be the same email that is written in firestore.rules.
+export const ADMIN_EMAIL = "PASTE_YOUR_GMAIL_HERE";
+
+export const isAdminUser = (user: User | null | undefined): boolean =>
+  Boolean(user && user.emailVerified && user.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase());
 export const messaging = typeof window !== "undefined" ? getMessaging(app) : null;
 
 export const requestForToken = async () => {
