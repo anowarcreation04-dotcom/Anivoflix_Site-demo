@@ -587,7 +587,7 @@ export function MoviePage() {
                 {canPlay && (
                   <button
                     onClick={handlePlayClick}
-                    className="group relative overflow-hidden inline-flex items-center gap-2 px-6 py-3 rounded-xl font-bold text-sm uppercase tracking-wider text-white bg-gradient-to-r from-purple-600 to-pink-500 shadow-[0_10px_30px_-8px_rgba(34,211,238,0.6)] hover:shadow-[0_15px_40px_-8px_rgba(168,85,247,0.7)] active:scale-95 transition-all"
+                    className="group relative overflow-hidden inline-flex items-center gap-2 px-6 py-3 rounded-xl font-bold text-sm uppercase tracking-wider text-white bg-gradient-to-r from-violet-500 via-fuchsia-500 to-pink-500 shadow-[0_10px_30px_-8px_rgba(34,211,238,0.6)] hover:shadow-[0_15px_40px_-8px_rgba(168,85,247,0.7)] active:scale-95 transition-all"
                   >
                     <Play className="w-5 h-5 fill-current relative z-10" />
                     <span className="relative z-10">{hasResume ? "Resume" : "Play"}</span>
@@ -658,7 +658,7 @@ export function MoviePage() {
                     aria-label="Play"
                     className="absolute inset-0 flex items-center justify-center"
                   >
-                    <span className="w-14 h-14 rounded-full bg-pink-500 text-black flex items-center justify-center shadow-xl active:scale-95 transition">
+                    <span className="w-14 h-14 rounded-full bg-gradient-to-br from-violet-500 via-fuchsia-500 to-pink-500 text-white flex items-center justify-center shadow-[0_8px_30px_-6px_rgba(217,70,239,0.75)] ring-2 ring-white/20 active:scale-95 transition">
                       <Play className="w-6 h-6 fill-current" />
                     </span>
                   </button>
@@ -668,7 +668,7 @@ export function MoviePage() {
           )}
 
           <h1 className="mt-4 text-lg sm:text-3xl font-black tracking-tight">
-            {episodeAction === "download" && <span className="text-pink-400">Download: </span>}
+            {episodeAction === "download" && <span className="text-fuchsia-400">Download: </span>}
             {movie.title}
           </h1>
         <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -688,7 +688,7 @@ export function MoviePage() {
                     <button
                       type="button"
                       onClick={() => handleServerChoice("main")}
-                      className={cn("inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[11px] font-bold transition-all", serverChoice === "main" ? "border-purple-300/70 bg-gradient-to-r from-purple-600/80 to-pink-500/80 text-white" : "border-white/10 bg-white/[0.045] text-white/75 hover:border-purple-400/60 hover:text-white")}
+                      className={cn("inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[11px] font-bold transition-all", serverChoice === "main" ? "border-fuchsia-300/60 bg-gradient-to-r from-violet-500 via-fuchsia-500 to-pink-500 text-white shadow-[0_6px_16px_-6px_rgba(217,70,239,0.7)]" : "border-violet-400/25 bg-violet-500/10 text-violet-100 hover:border-fuchsia-400/60 hover:text-white")}
                     >
                       <Server className="w-3.5 h-3.5" /> Main Server
                     </button>
@@ -734,7 +734,7 @@ export function MoviePage() {
                 <button
                   type="button"
                   onClick={() => handleServerChoice("main")}
-                  className={cn("shrink-0 inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full border text-[11px] font-bold transition-all active:scale-95", serverChoice === "main" ? "bg-pink-500/20 border-pink-400/60 text-pink-100" : "bg-pink-500/10 border-pink-400/25 text-pink-200 hover:bg-pink-500/20")}
+                  className={cn("shrink-0 inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full border text-[11px] font-bold transition-all active:scale-95", serverChoice === "main" ? "bg-gradient-to-r from-violet-500 via-fuchsia-500 to-pink-500 border-transparent text-white shadow-[0_6px_16px_-6px_rgba(217,70,239,0.7)]" : "bg-violet-500/10 border-violet-400/25 text-violet-100 hover:bg-violet-500/20")}
                 >
                   <Server className="w-3.5 h-3.5" /> Main Server
                 </button>
@@ -747,7 +747,7 @@ export function MoviePage() {
                     key={i}
                     type="button"
                     onClick={() => setEpPage(i)}
-                    className={cn("shrink-0 inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full border text-[11px] font-bold transition-all active:scale-95", i === safeEpPage ? "bg-pink-500 border-pink-500 text-white" : "bg-pink-500/10 border-pink-400/25 text-pink-200 hover:bg-pink-500/20")}
+                    className={cn("shrink-0 inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full border text-[11px] font-bold transition-all active:scale-95", i === safeEpPage ? "bg-gradient-to-r from-violet-500 via-fuchsia-500 to-pink-500 border-transparent text-white" : "bg-violet-500/10 border-violet-400/25 text-violet-100 hover:bg-violet-500/20")}
                   >
                     {from}-{to}
                   </button>
@@ -771,8 +771,8 @@ export function MoviePage() {
                       className={cn(
                         "h-11 rounded-xl border text-[14px] font-bold transition-all duration-200 active:scale-95",
                         active
-                          ? "border-pink-500 bg-pink-500 text-white shadow-[0_6px_16px_-6px_rgba(236,72,153,0.8)]"
-                          : "border-pink-400/20 bg-pink-500/10 text-pink-100 hover:bg-pink-500/20"
+                          ? "border-transparent bg-gradient-to-br from-violet-500 via-fuchsia-500 to-pink-500 text-white shadow-[0_6px_16px_-6px_rgba(217,70,239,0.8)]"
+                          : "border-violet-400/20 bg-violet-500/10 text-violet-100 hover:bg-fuchsia-500/20 hover:border-fuchsia-400/40"
                       )}
                       title={ep.title || `${isMovieQuality ? "Quality" : "Episode"} ${label}`}
                     >
@@ -796,7 +796,7 @@ export function MoviePage() {
             <button
               type="button"
               onClick={() => setShowComments(true)}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white bg-gradient-to-r from-purple-600 to-pink-500 shadow-[0_10px_30px_-12px_rgba(168,85,247,0.7)] active:scale-95 transition-all"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white bg-gradient-to-r from-violet-500 via-fuchsia-500 to-pink-500 shadow-[0_10px_30px_-12px_rgba(168,85,247,0.7)] active:scale-95 transition-all"
             >
               <MessageCircle className="w-4 h-4" /> Comment করুন
             </button>
@@ -825,7 +825,7 @@ function YouMayLike({ movies, title = "Related Posts" }: { movies: Movie[]; titl
     <section className="mt-8">
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-xl sm:text-2xl font-bold flex items-center gap-2">
-          <span className="w-1 h-6 rounded-full bg-gradient-to-b from-purple-500 to-pink-400" />
+          <span className="w-1 h-6 rounded-full bg-gradient-to-b from-violet-500 via-fuchsia-500 to-pink-500" />
           {title}
         </h3>
       </div>
@@ -1049,7 +1049,7 @@ function Player({
           type="button"
           onClick={toggleRotateFullscreen}
           aria-label={isFs ? "Exit fullscreen" : "Fullscreen and rotate"}
-          className="absolute right-2 bottom-12 z-20 inline-flex items-center gap-1.5 rounded-lg bg-purple-600/90 hover:bg-purple-500 active:scale-95 px-2.5 py-1.5 text-[11px] font-bold text-white border border-white/15 transition-all"
+          className="absolute right-2 bottom-12 z-20 inline-flex items-center gap-1.5 rounded-lg bg-violet-500/90 hover:bg-fuchsia-500 active:scale-95 px-2.5 py-1.5 text-[11px] font-bold text-white border border-white/15 transition-all"
         >
           {isFs ? <Minimize className="w-4 h-4" /> : <Smartphone className="w-4 h-4 -rotate-90" />}
           {isFs ? "ছোট করো" : "ঘোরাও"}
@@ -1066,7 +1066,7 @@ function Player({
               className={cn(
                 "px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider border backdrop-blur-none transition-all",
                 currentServer === idx 
-                  ? "bg-pink-500 border-transparent text-white shadow-[0_0_15px_rgba(236,72,153,0.5)]" 
+                  ? "bg-gradient-to-r from-violet-500 via-fuchsia-500 to-pink-500 border-transparent text-white shadow-[0_0_15px_rgba(217,70,239,0.5)]" 
                   : "bg-black/40 border-white/10 text-white/70 hover:bg-black/60 hover:text-white"
               )}
             >
