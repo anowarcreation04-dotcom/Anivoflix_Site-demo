@@ -100,6 +100,16 @@ export const MovieDetailNotFoundComponent = () => (
   <div className="min-h-screen bg-[#0a0a0a] text-white p-10 text-center">Movie not found</div>
 );
 
+// Pull a playable URL out of whatever the admin pasted: a plain link, or a full
+// <iframe ...></iframe> embed code. Returns "" when nothing usable is found.
+function extractEmbedSrc(raw: unknown): string {
+  const text = String(raw ?? "").trim();
+  if (!text) return "";
+  const m = /<iframe[^>]*\ssrc=["']([^"']+)["']/i.exec(text);
+  const candidate = (m ? m[1] : text).trim();
+  return /^(https?:)?\/\/\S+$/i.test(candidate) ? candidate : "";
+}
+
 function formatTime(s: number) {
   if (!s || !isFinite(s)) return "0:00";
   const h = Math.floor(s / 3600);
@@ -261,7 +271,7 @@ export function MoviePage() {
   // season with a link; a Movie without seasons keeps the normal single player.
   const isEpisodeContent =
     ["Series", "Mini Drama", "Anime", "Serial", "TV Show"].includes(movie?.type) ||
-    (movie?.type === "Movie" && seasons.length > 0);
+    seasons.length > 0;
   // On a Movie post the "episode" buttons are quality options (480p, 720p, 1080p...),
   // so the wording says "Quality" instead of "Episode".
   const isMovieQuality = movie?.type === "Movie";
@@ -288,11 +298,11 @@ export function MoviePage() {
   // Whether there's actually something to play. If an admin hasn't added an
   // episode/server/video link for this post yet, we shouldn't show a Play
   // button that leads nowhere — only Download (if that link exists).
-  const hasEpisodeVideo = isEpisodeContent && episodeList.some((ep: any) => !!ep.url);
+  const hasEpisodeVideo = isEpisodeContent && episodeList.some((ep: any) => !!extractEmbedSrc(ep.url));
   const hasEpisodeDownloadLink = isEpisodeContent && episodeList.some((ep: any) => !!ep.download_url);
   const hasDirectVideo = !isEpisodeContent && (
-    Boolean((movie as any)?.video_url) ||
-    (Array.isArray((movie as any)?.movie_servers) && (movie as any).movie_servers.some((s: any) => !!s.url))
+    Boolean(extractEmbedSrc((movie as any)?.video_url)) ||
+    (Array.isArray((movie as any)?.movie_servers) && (movie as any).movie_servers.some((s: any) => !!extractEmbedSrc(s.url)))
   );
   // The Play button should appear whenever there's a direct/episode link.
   const canPlay = hasDirectVideo || hasEpisodeVideo;
@@ -379,7 +389,7 @@ export function MoviePage() {
   // link on one episode hides just that episode's button.
   const displayEpisodeList = episodeAction === "download"
     ? episodeList.filter((ep: any) => !!ep.download_url)
-    : episodeList.filter((ep: any) => !!ep.url);
+    : episodeList.filter((ep: any) => !!extractEmbedSrc(ep.url));
 
   const EP_PAGE_SIZE = 25;
   const epPageCount = Math.max(1, Math.ceil(displayEpisodeList.length / EP_PAGE_SIZE));
@@ -434,7 +444,7 @@ export function MoviePage() {
   const handleEpisodeClick = (episodeIndex: number) => {
     const ep = displayEpisodeList[episodeIndex];
     if (!ep || !episodeAction) return;
-    const url = episodeAction === "download" ? ep.download_url : ep.url;
+    const url = episodeAction === "download" ? ep.download_url : extractEmbedSrc(ep.url);
     if (!url) return;
 
     const originalIndex = episodeList.findIndex((item: any) => item.id === ep.id);
@@ -910,21 +920,21 @@ function Player({
   const servers = (movie as any)?.movie_servers || [];
   
   // Use episode URL if it's a series type and we have episodes
-  const isSeries = movie?.type && (
-    ["Series", "Mini Drama", "Anime", "Serial"].includes(movie.type) ||
-    (movie.type === "Movie" && episodes.length > 0)
+  const isSeries = episodes.length > 0 || Boolean(
+    movie?.type && ["Series", "Mini Drama", "Anime", "Serial", "TV Show"].includes(movie.type)
   );
   const episode = episodes[currentEpisode];
-  const rawSrc = (isSeries && episode) 
-    ? episode.url 
+  const rawSrc = isSeries
+    ? (episode?.url || "")
     : (servers[currentServer] as any)?.url || (movie as any)?.video_url || "";
 
   // Admins sometimes paste the whole <iframe ...></iframe> embed code
   // (copied straight from the video host) into the URL field instead of
   // just the link. If that happens, pull the real URL out of src="..."
   // so it still plays instead of silently breaking.
-  const iframeSrcMatch = /<iframe[^>]*\ssrc=["']([^"']+)["']/i.exec(rawSrc || "");
-  const src = iframeSrcMatch ? iframeSrcMatch[1] : (rawSrc || "").trim();
+  // Anything that is not a real link (empty, plain text, broken code) counts
+  // as "no video" and shows "Video Not Found".
+  const src = extractEmbedSrc(rawSrc);
 
   const isYT = /youtube\.com|youtu\.be/.test(src);
   const isVimeo = /vimeo\.com/.test(src);
@@ -1004,7 +1014,7 @@ function Player({
     <div ref={wrapRef} className="relative w-full aspect-video bg-black overflow-hidden group">
       {!src ? (
         <div className="absolute inset-0 flex items-center justify-center text-white/50 text-sm px-6 text-center">
-          No video link found for this {movie?.type === "Movie" ? "quality" : "episode"}/server. Add one from the admin panel.
+          Video Not Found
         </div>
       ) : embed ? (
         <iframe
