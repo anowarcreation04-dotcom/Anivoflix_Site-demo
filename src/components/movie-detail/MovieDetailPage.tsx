@@ -4,7 +4,7 @@ import { fetchPlayerSandbox } from "@/lib/notices";
 import { useParams, useRouter, useLoaderData } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { Star, Bookmark, BookmarkCheck, RotateCcw, Share2, Play, Download, ArrowLeft, Server, Smartphone, Minimize, MessageCircle } from "lucide-react";
+import { Star, Bookmark, BookmarkCheck, RotateCcw, Share2, Play, Download, ArrowLeft, Server, Smartphone, Minimize, MessageCircle, RotateCw } from "lucide-react";
 import { Header } from "@/components/Header";
 import { MovieCard } from "@/components/MovieCard";
 import { fetchMovie, fetchMovies, incrementMovieView, subscribeToMovie } from "@/lib/movies";
@@ -861,6 +861,10 @@ function Player({
   const lastSaved = useRef(0);
   const wrapRef = useRef<HTMLDivElement>(null);
   const [isFs, setIsFs] = useState(false);
+  // Custom overlay (rotate + 10s skip): tap the video to show, tap again to hide.
+  const [showCtrl, setShowCtrl] = useState(false);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const hostTime = useRef(0);
   // Admin switch (Settings > Popup Block): load the embed in a sandboxed iframe
   // so it can't open pop-ups or new tabs. Scripts, storage, forms and
   // fullscreen stay allowed so normal players keep working.
@@ -1003,12 +1007,54 @@ function Player({
   }, [userId, movieId, startAt]);
 
   const embed = isYT
-    ? `${src.replace("watch?v=", "embed/").replace("youtu.be/", "youtube.com/embed/")}?autoplay=1${startAt ? `&start=${Math.floor(startAt)}` : ""}`
+    ? `${src.replace("watch?v=", "embed/").replace("youtu.be/", "youtube.com/embed/")}?autoplay=1&enablejsapi=1${startAt ? `&start=${Math.floor(startAt)}` : ""}`
     : isVimeo
     ? `${src.replace("vimeo.com/", "player.vimeo.com/video/")}?autoplay=1${startAt ? `#t=${Math.floor(startAt)}s` : ""}`
     : (src && !isDirectFile)
     ? src // generic 3rd-party embed link pasted in the admin panel
     : null;
+
+  // ---- Custom 10s skip ----
+  // A plain <video> can be seeked directly. For embeds we can only seek hosts
+  // that expose a player API through postMessage (YouTube, Vimeo). Other
+  // hosts live in a cross-origin iframe the page is not allowed to control.
+  const canSkip = Boolean(src) && (!embed || isYT || isVimeo);
+
+  useEffect(() => {
+    if (!embed || (!isYT && !isVimeo)) return;
+    hostTime.current = 0;
+    const onMsg = (e: MessageEvent) => {
+      if (e.source !== iframeRef.current?.contentWindow) return;
+      let d: any = e.data;
+      if (typeof d === "string") { try { d = JSON.parse(d); } catch { return; } }
+      if (!d) return;
+      if (isYT && typeof d.info?.currentTime === "number") hostTime.current = d.info.currentTime;
+      if (isVimeo && d.event === "timeupdate" && typeof d.data?.seconds === "number") hostTime.current = d.data.seconds;
+    };
+    window.addEventListener("message", onMsg);
+    return () => window.removeEventListener("message", onMsg);
+  }, [embed, isYT, isVimeo]);
+
+  const onIframeLoad = () => {
+    const w = iframeRef.current?.contentWindow;
+    if (!w) return;
+    if (isYT) w.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), "*");
+    if (isVimeo) w.postMessage(JSON.stringify({ method: "addEventListener", value: "timeupdate" }), "*");
+  };
+
+  const skip = (delta: number) => {
+    if (!embed) {
+      const v = ref.current;
+      if (v) v.currentTime = Math.max(0, Math.min(v.duration || Infinity, v.currentTime + delta));
+      return;
+    }
+    const w = iframeRef.current?.contentWindow;
+    if (!w) return;
+    const t = Math.max(0, hostTime.current + delta);
+    hostTime.current = t;
+    if (isYT) w.postMessage(JSON.stringify({ event: "command", func: "seekTo", args: [t, true] }), "*");
+    else if (isVimeo) w.postMessage(JSON.stringify({ method: "setCurrentTime", value: t }), "*");
+  };
 
   return (
     <div ref={wrapRef} className="relative w-full aspect-video bg-black overflow-hidden group">
@@ -1019,11 +1065,16 @@ function Player({
       ) : embed ? (
         <iframe
           key={embed}
+          ref={iframeRef}
+          onLoad={onIframeLoad}
           src={embed}
           className="absolute inset-0 w-full h-full"
           allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
           allowFullScreen
           referrerPolicy="no-referrer"
+          // Popup Block ON  : sandboxed, ads cannot open anything.
+          // Popup Block OFF : no sandbox at all, because some hosts refuse to
+          //                   play inside a sandboxed iframe.
           {...(sandboxOn
             ? { sandbox: "allow-scripts allow-same-origin allow-forms allow-presentation allow-pointer-lock allow-orientation-lock" }
             : {})}
@@ -1043,17 +1094,59 @@ function Player({
       
 
 
-      {/* Fullscreen + rotate button for embedded (iframe) players */}
-      {embed && src && (
-        <button
-          type="button"
-          onClick={toggleRotateFullscreen}
-          aria-label={isFs ? "Exit fullscreen" : "Fullscreen and rotate"}
-          className="absolute right-2 bottom-12 z-20 inline-flex items-center gap-1.5 rounded-lg bg-violet-500/90 hover:bg-fuchsia-500 active:scale-95 px-2.5 py-1.5 text-[11px] font-bold text-white border border-white/15 transition-all"
-        >
-          {isFs ? <Minimize className="w-4 h-4" /> : <Smartphone className="w-4 h-4 -rotate-90" />}
-          {isFs ? "ছোট করো" : "ঘোরাও"}
-        </button>
+      {/* Tap zones: tapping the left or right side of the video toggles the
+          overlay. The centre and the bottom bar stay free so the host's own
+          play button and control bar keep working. */}
+      {src && (
+        <>
+          <div
+            className="absolute left-0 top-0 w-[28%] h-[78%] z-10"
+            onClick={() => setShowCtrl((v) => !v)}
+          />
+          <div
+            className="absolute right-0 top-0 w-[28%] h-[78%] z-10"
+            onClick={() => setShowCtrl((v) => !v)}
+          />
+        </>
+      )}
+
+      {showCtrl && src && (
+        <>
+          {canSkip && (
+            <>
+              <button
+                type="button"
+                onClick={() => skip(-10)}
+                aria-label="10 সেকেন্ড পিছনে"
+                className="absolute left-[10%] top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-black/55 border border-white/20 text-white flex flex-col items-center justify-center active:scale-90 transition"
+              >
+                <RotateCcw className="w-4 h-4 text-fuchsia-300" />
+                <span className="text-[9px] font-bold leading-none">10</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => skip(10)}
+                aria-label="10 সেকেন্ড সামনে"
+                className="absolute right-[10%] top-1/2 -translate-y-1/2 z-20 w-11 h-11 rounded-full bg-black/55 border border-white/20 text-white flex flex-col items-center justify-center active:scale-90 transition"
+              >
+                <RotateCw className="w-4 h-4 text-fuchsia-300" />
+                <span className="text-[9px] font-bold leading-none">10</span>
+              </button>
+            </>
+          )}
+
+          {/* Small fullscreen + rotate button (embedded players) */}
+          {embed && (
+            <button
+              type="button"
+              onClick={toggleRotateFullscreen}
+              aria-label={isFs ? "ছোট করো" : "ঘোরাও"}
+              className="absolute right-2 bottom-12 z-20 w-7 h-7 rounded-full bg-gradient-to-br from-violet-500 via-fuchsia-500 to-pink-500 text-white flex items-center justify-center border border-white/20 active:scale-90 transition"
+            >
+              {isFs ? <Minimize className="w-3.5 h-3.5" /> : <Smartphone className="w-3.5 h-3.5 -rotate-90" />}
+            </button>
+          )}
+        </>
       )}
 
       {/* Server Switcher */}
