@@ -1018,7 +1018,7 @@ function Player({
   // A plain <video> can be seeked directly. For embeds we can only seek hosts
   // that expose a player API through postMessage (YouTube, Vimeo). Other
   // hosts live in a cross-origin iframe the page is not allowed to control.
-  const canSkip = Boolean(src) && (!embed || isYT || isVimeo);
+  const canSkip = Boolean(src);
 
   useEffect(() => {
     if (!embed || (!isYT && !isVimeo)) return;
@@ -1054,6 +1054,19 @@ function Player({
     hostTime.current = t;
     if (isYT) w.postMessage(JSON.stringify({ event: "command", func: "seekTo", args: [t, true] }), "*");
     else if (isVimeo) w.postMessage(JSON.stringify({ method: "setCurrentTime", value: t }), "*");
+    else {
+      // Unknown host: best effort. Works only if that host's player listens
+      // for one of these common message shapes; otherwise nothing happens.
+      const msgs: any[] = [
+        { type: "seek", delta, seconds: delta },
+        { action: "seek", value: delta },
+        { event: "seek", time: delta },
+        `seek:${delta}`,
+      ];
+      msgs.forEach((m) => {
+        try { w.postMessage(m, "*"); w.postMessage(JSON.stringify(m), "*"); } catch { /* ignore */ }
+      });
+    }
   };
 
   return (
