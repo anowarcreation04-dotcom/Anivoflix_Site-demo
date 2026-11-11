@@ -861,8 +861,6 @@ function Player({
   const lastSaved = useRef(0);
   const wrapRef = useRef<HTMLDivElement>(null);
   const [isFs, setIsFs] = useState(false);
-  // Custom overlay (rotate button): tap the video to show, tap again to hide.
-  const [showCtrl, setShowCtrl] = useState(false);
   // Admin switch (Settings > Popup Block): load the embed in a sandboxed iframe
   // so it can't open pop-ups or new tabs. Scripts, storage, forms and
   // fullscreen stay allowed so normal players keep working.
@@ -1048,36 +1046,16 @@ function Player({
       
 
 
-      {/* Tap zones: tapping the left or right side of the video toggles the
-          overlay. The centre and the bottom bar stay free so the host's own
-          play button and control bar keep working. */}
-      {src && (
-        <>
-          <div
-            className="absolute left-0 top-0 w-[28%] h-[78%] z-10"
-            onClick={() => setShowCtrl((v) => !v)}
-          />
-          <div
-            className="absolute right-0 top-0 w-[28%] h-[78%] z-10"
-            onClick={() => setShowCtrl((v) => !v)}
-          />
-        </>
-      )}
-
-      {showCtrl && src && (
-        <>
-          {/* Small fullscreen + rotate button (embedded players) */}
-          {embed && (
-            <button
-              type="button"
-              onClick={toggleRotateFullscreen}
-              aria-label={isFs ? "ছোট করো" : "ঘোরাও"}
-              className="absolute right-2 bottom-12 z-20 w-7 h-7 rounded-full bg-gradient-to-br from-violet-500 via-fuchsia-500 to-pink-500 text-white flex items-center justify-center border border-white/20 active:scale-90 transition"
-            >
-              {isFs ? <Minimize className="w-3.5 h-3.5" /> : <Smartphone className="w-3.5 h-3.5 -rotate-90" />}
-            </button>
-          )}
-        </>
+      {/* Small fullscreen + rotate button for embedded (iframe) players, always visible */}
+      {embed && src && (
+        <button
+          type="button"
+          onClick={toggleRotateFullscreen}
+          aria-label={isFs ? "ছোট করো" : "ঘোরাও"}
+          className="absolute right-2 bottom-12 z-20 w-7 h-7 rounded-full bg-gradient-to-br from-violet-500 via-fuchsia-500 to-pink-500 text-white flex items-center justify-center border border-white/20 active:scale-90 transition"
+        >
+          {isFs ? <Minimize className="w-3.5 h-3.5" /> : <Smartphone className="w-3.5 h-3.5 -rotate-90" />}
+        </button>
       )}
 
       {/* Server Switcher */}
