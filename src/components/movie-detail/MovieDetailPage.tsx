@@ -110,6 +110,10 @@ function extractEmbedSrc(raw: unknown): string {
   return /^(https?:)?\/\/\S+$/i.test(candidate) ? candidate : "";
 }
 
+// Embed hosts whose built-in player shows a download button in the top-right
+// corner. Add more host names here if another host does the same.
+const NO_DOWNLOAD_HOSTS = ["toxcloud.info"];
+
 function formatTime(s: number) {
   if (!s || !isFinite(s)) return "0:00";
   const h = Math.floor(s / 3600);
@@ -1045,6 +1049,13 @@ function Player({
       )}
       
 
+
+      {/* The host's own download icon sits in the top-right corner of its player.
+          A transparent cover over that corner stops it from being tapped.
+          Only applied to hosts listed in NO_DOWNLOAD_HOSTS. */}
+      {embed && src && NO_DOWNLOAD_HOSTS.some((h) => src.includes(h)) && (
+        <div className="absolute top-0 right-0 w-12 h-11 z-10" aria-hidden="true" />
+      )}
 
       {/* Small fullscreen + rotate button for embedded (iframe) players, always visible */}
       {embed && src && (
