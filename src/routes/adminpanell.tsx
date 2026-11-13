@@ -71,16 +71,16 @@ function buildShareLink(m: Movie, domain: string = DEFAULT_SITE_URL) {
 }
 
 // Turns a pasted block of links (one per line) into a clean list.
-// A line with a http(s) URL keeps just that URL; anything else is kept as typed.
+// Only lines that contain an http:// or https:// URL count as links (the URL is
+// kept, extra text around it is dropped). Every other line is ignored.
 function parseBulkLinks(text: string): string[] {
   return (text || "")
     .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)
     .map((line) => {
-      const m = line.match(/https?:\/\/[^\s"'<>]+/i);
-      return m ? m[0] : line;
-    });
+      const m = line.trim().match(/https?:\/\/[^\s"'<>]+/i);
+      return m ? m[0] : "";
+    })
+    .filter(Boolean);
 }
 
 export function AdminContent() {
@@ -113,6 +113,8 @@ export function AdminContent() {
   const [playerSandboxLoading, setPlayerSandboxLoading] = useState(true);
   const [bulkPlay, setBulkPlay] = useState("");
   const [bulkDownload, setBulkDownload] = useState("");
+  // "top" = first pasted line becomes Episode 1 (default). "bottom" = last line becomes Episode 1.
+  const [bulkOrder, setBulkOrder] = useState<"top" | "bottom">("top");
 
   useEffect(() => {
     const loadShareDomain = async () => {
@@ -396,9 +398,10 @@ export function AdminContent() {
   // created if there are more lines than episodes; episodes with no matching line
   // get an empty download link).
   const applyBulkLinks = (kind: "play" | "download") => {
-    // File hosts list episodes newest-first (C, B, A), so the LAST pasted line is
-    // Episode 1. Reverse once here so both boxes always fill from the bottom up.
-    const links = parseBulkLinks(kind === "play" ? bulkPlay : bulkDownload).reverse();
+    // Default: top line = Episode 1. If "bottom" is chosen the list is reversed so
+    // the LAST pasted line becomes Episode 1. Both boxes use the same order.
+    const parsed = parseBulkLinks(kind === "play" ? bulkPlay : bulkDownload);
+    const links = bulkOrder === "bottom" ? [...parsed].reverse() : parsed;
     if (links.length === 0) {
       toast.error("কোনো লিংক পাওয়া যায়নি");
       return;
@@ -1257,8 +1260,34 @@ export function AdminContent() {
               <div>
                 <p className="text-[11px] font-bold text-purple-300">Bulk Add — Play / Download Links</p>
                 <p className="text-[10px] text-white/40 mt-0.5 leading-relaxed">
-                  প্রতি লাইনে একটা লিংক পেস্ট করুন। সবার নিচের লিংক {movieDialog.draft.type === "Movie" ? "Quality" : "Episode"} 1, তার ওপরেরটা 2, এভাবে নিচ থেকে ওপরে বসবে।
+                  প্রতি লাইনে একটা লিংক পেস্ট করুন। শুধু http:// বা https:// দিয়ে শুরু হওয়া লিংক ধরা হবে, বাকি লাইন বাদ যাবে।
                   যে Season খোলা আছে সেখানে বসবে: <span className="text-cyan-300/80">{bulkTargetName()}</span>
+                </p>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[11px] text-white/60">লিংক নেওয়ার ক্রম</Label>
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setBulkOrder("top")}
+                    className={`h-7 text-[10px] font-bold ${bulkOrder === "top" ? "bg-purple-600 hover:bg-purple-500 text-white" : "bg-white/5 hover:bg-white/10 text-white/60"}`}
+                  >
+                    ↓ উপর থেকে নিচ
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setBulkOrder("bottom")}
+                    className={`h-7 text-[10px] font-bold ${bulkOrder === "bottom" ? "bg-purple-600 hover:bg-purple-500 text-white" : "bg-white/5 hover:bg-white/10 text-white/60"}`}
+                  >
+                    ↑ নিচ থেকে উপর
+                  </Button>
+                </div>
+                <p className="text-[10px] text-white/40">
+                  {bulkOrder === "top"
+                    ? `সবার ওপরের লিংক ${movieDialog.draft.type === "Movie" ? "Quality" : "Episode"} 1, তার নিচেরটা 2, এভাবে।`
+                    : `সবার নিচের লিংক ${movieDialog.draft.type === "Movie" ? "Quality" : "Episode"} 1, তার ওপরেরটা 2, এভাবে।`}
                 </p>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
