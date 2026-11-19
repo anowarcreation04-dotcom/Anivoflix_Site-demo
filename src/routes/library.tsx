@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Header } from "@/components/Header";
 import { MovieCard } from "@/components/MovieCard";
-import { fetchMovies, type ContentType } from "@/lib/movies";
+import { fetchMovies, fetchAdultMovies, type ContentType } from "@/lib/movies";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/library")({
@@ -28,6 +28,7 @@ const CATEGORIES: { label: string; type: ContentType | null }[] = [
   { label: "Serial", type: "Serial" },
   { label: "TV Show", type: "TV Show" },
   { label: "Mini Drama", type: "Mini Drama" },
+  { label: "18+", type: "18+" },
 ];
 
 const LANGUAGES = ["All", "Hindi", "Bengali", "English", "Korean", "Chinese", "Filipino"];
@@ -48,6 +49,8 @@ function LibraryPage() {
       const lists = await Promise.all(
         types.map((type) => fetchMovies({ type, onlyPublished: true, limitCount: 300 })),
       );
+      // 18+ tab also includes any post with "18+" in its title.
+      if (category === "18+") lists.splice(0, lists.length, await fetchAdultMovies());
       let combined = lists.flat();
 
       if (language !== "All") {
