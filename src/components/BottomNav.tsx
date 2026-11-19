@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { House, Clapperboard, MonitorPlay, Sparkles, LayoutGrid } from "lucide-react";
 
 type NavItem = {
-  to: "/" | "/movies" | "/series" | "/library" | "/anime" | "/tv-shows" | "/mini-drama" | "/serial";
+  to: "/" | "/movies" | "/series" | "/library" | "/anime" | "/tv-shows" | "/mini-drama" | "/serial" | "/adult";
   label: string;
   icon: typeof House;
   exact?: boolean;
