@@ -18,7 +18,7 @@ import {
 } from "firebase/firestore";
 import { db } from "./firebase";
 
-export type ContentType = "Movie" | "Series" | "Anime" | "TV Show" | "Mini Drama" | "Cartoon" | "Serial";
+export type ContentType = "Movie" | "Series" | "Anime" | "TV Show" | "Mini Drama" | "Cartoon" | "Serial" | "18+";
 
 export type Movie = {
   id: string;
@@ -475,4 +475,24 @@ export async function fetchTopWatched(count = 10): Promise<Movie[]> {
     console.error("Error fetching top watched:", error);
     return [];
   }
+}
+
+
+// 18+ category: every published post whose type is "18+" PLUS any post (of any
+// type) whose title contains "18+". Newest first.
+export async function fetchAdultMovies(): Promise<Movie[]> {
+  const [byType, catalog] = await Promise.all([
+    fetchMovies({ type: "18+", onlyPublished: true, limitCount: 300 }).catch(() => [] as Movie[]),
+    fetchSearchMovies("18+"),
+  ]);
+  const seen = new Set<string>();
+  const merged: Movie[] = [];
+  for (const m of [...byType, ...catalog]) {
+    if (seen.has(m.id)) continue;
+    if (m.type !== "18+" && !m.title.toLowerCase().includes("18+")) continue;
+    seen.add(m.id);
+    merged.push(m);
+  }
+  const time = (m: Movie) => new Date((m as any).updated_at || m.created_at).getTime();
+  return merged.sort((a, b) => time(b) - time(a));
 }
