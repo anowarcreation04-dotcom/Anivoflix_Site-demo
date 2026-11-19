@@ -136,7 +136,7 @@ export function Header() {
           <SheetContent side="left" className="bg-[#0a0a0a] border-white/10 text-white w-72 p-0">
             <SheetHeader className="p-4 border-b border-white/10">
               <SheetTitle className="text-white flex items-center gap-2">
-                <span className="text-lg font-display font-black text-gradient-neon">Anivoflix.Com</span>
+                <span className="flex items-baseline font-display font-black"><span className="text-xl text-gradient-neon">Anivoflix</span><span className="ml-0.5 text-xs font-bold text-pink-400">.Com</span></span>
               </SheetTitle>
             </SheetHeader>
             <nav className="p-3 flex flex-col gap-1">
@@ -180,8 +180,9 @@ export function Header() {
 
         {/* Logo Text replacement */}
         <Link to="/" className="flex items-center gap-2 shrink-0 min-w-0 group" aria-label="Anivoflix.Com home">
-          <span className="text-[19px] min-[400px]:text-xl sm:text-2xl md:text-2xl lg:text-3xl xl:text-4xl font-display font-black text-gradient-neon tracking-tighter whitespace-nowrap drop-shadow-[0_0_15px_rgba(147,51,234,0.4)] transition-all duration-300 group-hover:scale-105 group-hover:drop-shadow-[0_0_25px_rgba(147,51,234,0.6)]">
-            Anivoflix.Com
+          <span className="flex items-baseline whitespace-nowrap font-display font-black leading-none transition-all duration-300 group-hover:scale-105 drop-shadow-[0_0_15px_rgba(147,51,234,0.4)]">
+            <span className="text-gradient-neon tracking-tighter text-[26px] sm:text-3xl md:text-4xl lg:text-4xl xl:text-5xl">Anivoflix</span>
+            <span className="ml-0.5 sm:ml-1 text-[11px] sm:text-sm md:text-base lg:text-base xl:text-xl font-bold tracking-wide text-pink-400">.Com</span>
           </span>
         </Link>
 
