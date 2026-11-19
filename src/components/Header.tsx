@@ -136,7 +136,7 @@ export function Header() {
           <SheetContent side="left" className="bg-[#0a0a0a] border-white/10 text-white w-72 p-0">
             <SheetHeader className="p-4 border-b border-white/10">
               <SheetTitle className="text-white flex items-center gap-2">
-                <span className="text-xl font-display font-black text-gradient-neon">AnivoFlix</span>
+                <span className="text-lg font-display font-black text-gradient-neon">Anivoflix.Com</span>
               </SheetTitle>
             </SheetHeader>
             <nav className="p-3 flex flex-col gap-1">
@@ -179,9 +179,9 @@ export function Header() {
         </Sheet>
 
         {/* Logo Text replacement */}
-        <Link to="/" className="flex items-center gap-2 shrink-0 min-w-0 group" aria-label="AnivoFlix home">
-          <span className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-display font-black text-gradient-neon tracking-tighter drop-shadow-[0_0_15px_rgba(147,51,234,0.4)] transition-all duration-300 group-hover:scale-105 group-hover:drop-shadow-[0_0_25px_rgba(147,51,234,0.6)]">
-            AnivoFlix
+        <Link to="/" className="flex items-center gap-2 shrink-0 min-w-0 group" aria-label="Anivoflix.Com home">
+          <span className="text-[19px] min-[400px]:text-xl sm:text-2xl md:text-2xl lg:text-3xl xl:text-4xl font-display font-black text-gradient-neon tracking-tighter whitespace-nowrap drop-shadow-[0_0_15px_rgba(147,51,234,0.4)] transition-all duration-300 group-hover:scale-105 group-hover:drop-shadow-[0_0_25px_rgba(147,51,234,0.6)]">
+            Anivoflix.Com
           </span>
         </Link>
 

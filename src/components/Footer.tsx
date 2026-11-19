@@ -1,7 +1,6 @@
 import { Facebook, Send, MessageCircle, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { doc, getDoc } from "firebase/firestore";
-import anivoflixLogo from "@/assets/anivoflix-logo.svg";
 import { db } from "@/lib/firebase";
 
 const DEFAULT_SOCIALS = {
@@ -11,10 +10,10 @@ const DEFAULT_SOCIALS = {
 };
 
 const DEFAULT_FOOTER_CONTENT = {
-  about: "About AnivoFlix",
+  about: "About Anivoflix.Com",
   contact: "Contact us through our official social channels.",
   privacy: "Your privacy matters to us.",
-  terms: "By using AnivoFlix, you agree to our terms of service.",
+  terms: "By using Anivoflix.Com, you agree to our terms of service.",
 };
 
 type Social = {
@@ -72,7 +71,7 @@ export function Footer() {
     <>
       <footer className="mt-8 bg-background border-t border-white/5">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-10 min-h-[320px] flex flex-col items-center justify-center gap-4 text-center">
-          <img src={anivoflixLogo} alt="AnivoFlix" className="h-16 sm:h-20 md:h-24 w-auto max-w-[280px] object-contain drop-shadow-[0_0_35px_rgba(168,85,247,0.55)]" />
+          <span aria-label="Anivoflix.Com" className="text-4xl sm:text-5xl md:text-6xl font-display font-black text-gradient-neon tracking-tighter whitespace-nowrap drop-shadow-[0_0_35px_rgba(168,85,247,0.55)]">Anivoflix.Com</span>
 
           <div className="grid grid-cols-3 gap-1.5 sm:gap-2 mt-1 w-full max-w-[260px] sm:max-w-sm">
             {socials.map((s) => (
@@ -107,7 +106,7 @@ export function Footer() {
             ))}
           </div>
 
-          <p className="text-[11px] text-white/40 mt-2 uppercase tracking-widest">© {new Date().getFullYear()} AnivoFlix — All rights reserved</p>
+          <p className="text-[11px] text-white/40 mt-2 uppercase tracking-widest">© {new Date().getFullYear()} Anivoflix.Com — All rights reserved</p>
         </div>
       </footer>
 
