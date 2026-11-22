@@ -1,4 +1,4 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { Search, Menu, Shield, Upload, Home, Film, Tv, Settings, Info, Mail, Sun, Moon, LayoutGrid, Send } from "lucide-react";
 // Firebase transition in progress
@@ -31,6 +31,7 @@ export function Header() {
   const [sideOpen, setSideOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const navigate = useNavigate();
+  const onSearchPage = useRouterState({ select: (s) => s.location.pathname }) === "/search";
   const fileRef = useRef<HTMLInputElement | null>(null);
   const searchRef = useRef<HTMLDivElement | null>(null);
 
@@ -215,13 +216,17 @@ export function Header() {
         <div ref={searchRef} className="relative">
           <form
             onSubmit={submitSearch}
-            className={`items-center bg-white/5 border border-white/10 rounded-full h-9 focus-within:border-pink-400 transition ${searchOpen ? "flex px-3 w-44 sm:w-56" : "hidden"} md:flex md:px-3 md:w-56 lg:w-64`}
+            className={`items-center bg-white/5 border border-white/10 rounded-full h-9 focus-within:border-pink-400 transition ${searchOpen ? "flex px-3 w-44 sm:w-56" : "hidden"} ${onSearchPage ? "md:hidden" : "md:flex md:px-3 md:w-56 lg:w-64"}`}
           >
             <Search className="h-4 w-4 text-white/50 shrink-0" />
             <input
               autoFocus={searchOpen}
               value={q}
               onChange={(e) => setQ(e.target.value)}
+              onFocus={() => {
+                // Desktop: open the same full search page as mobile
+                if (!onSearchPage) navigate({ to: "/search", search: { q: q.trim() } });
+              }}
               placeholder="Search"
               aria-label="Search posts"
               className="bg-transparent outline-none px-2 text-sm w-full placeholder:text-white/40 text-white min-w-0"
