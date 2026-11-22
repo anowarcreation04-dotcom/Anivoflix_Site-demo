@@ -147,6 +147,13 @@ function SearchPage() {
   const [typing, setTyping] = useState(false);
   const [liveTerm, setLiveTerm] = useState("");
 
+  // Sync state when the URL's q changes (e.g. searching from the desktop header)
+  useEffect(() => {
+    setText(q);
+    setTerm(q.trim());
+    setTyping(false);
+  }, [q]);
+
   // Debounce what is typed so suggestions update live without hammering the DB.
   useEffect(() => {
     const t = window.setTimeout(() => setLiveTerm(text.trim()), 200);
