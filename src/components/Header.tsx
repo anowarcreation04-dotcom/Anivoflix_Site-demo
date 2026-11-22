@@ -10,6 +10,7 @@ import { fetchSearchMovies, type Movie } from "@/lib/movies";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import anivoflixLogo from "@/assets/anivoflix-logo.png.asset.json";
+import logoHeader from "@/assets/anivoflix-logo-header.png";
 
 const LOGO_KEY = "anivoflix:logo";
 const DEFAULT_LOGO = anivoflixLogo.url;
@@ -136,7 +137,7 @@ export function Header() {
           <SheetContent side="left" className="bg-[#0a0a0a] border-white/10 text-white w-72 p-0">
             <SheetHeader className="p-4 border-b border-white/10">
               <SheetTitle className="text-white flex items-center gap-2">
-                <span className="flex items-baseline font-display font-black"><span className="text-xl text-gradient-neon">Anivoflix</span><span className="ml-0.5 text-xs font-bold text-pink-400">.Com</span></span>
+                <img src={logoHeader} alt="Anivoflix.Com" className="h-8 w-auto object-contain" />
               </SheetTitle>
             </SheetHeader>
             <nav className="p-3 flex flex-col gap-1">
@@ -180,10 +181,13 @@ export function Header() {
 
         {/* Logo Text replacement */}
         <Link to="/" className="flex items-center gap-2 shrink-0 min-w-0 group" aria-label="Anivoflix.Com home">
-          <span className="flex items-baseline whitespace-nowrap font-display font-black leading-none transition-all duration-300 group-hover:scale-105 drop-shadow-[0_0_15px_rgba(147,51,234,0.4)]">
-            <span className="text-gradient-neon tracking-tighter text-[26px] sm:text-3xl md:text-4xl lg:text-4xl xl:text-5xl">Anivoflix</span>
-            <span className="ml-0.5 sm:ml-1 text-[11px] sm:text-sm md:text-base lg:text-base xl:text-xl font-bold tracking-wide text-pink-400">.Com</span>
-          </span>
+          <img
+            src={logoHeader}
+            alt="Anivoflix.Com"
+            width={1170}
+            height={156}
+            className="h-7 min-[400px]:h-8 sm:h-9 md:h-9 lg:h-10 xl:h-11 w-auto object-contain transition-transform duration-300 group-hover:scale-105"
+          />
         </Link>
 
         <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={onPickLogo} />

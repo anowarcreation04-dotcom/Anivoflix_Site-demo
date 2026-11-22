@@ -1,4 +1,5 @@
 import { Facebook, Send, MessageCircle, X } from "lucide-react";
+import logoFooter from "@/assets/anivoflix-logo-footer.png";
 import { useEffect, useState } from "react";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
@@ -71,10 +72,13 @@ export function Footer() {
     <>
       <footer className="mt-8 bg-background border-t border-white/5">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-10 min-h-[320px] flex flex-col items-center justify-center gap-4 text-center">
-          <span aria-label="Anivoflix.Com" className="flex items-baseline whitespace-nowrap font-display font-black leading-none drop-shadow-[0_0_35px_rgba(168,85,247,0.55)]">
-            <span className="text-gradient-neon tracking-tighter text-5xl sm:text-6xl md:text-7xl">Anivoflix</span>
-            <span className="ml-1 text-lg sm:text-2xl md:text-3xl font-bold tracking-wide text-pink-400">.Com</span>
-          </span>
+          <img
+            src={logoFooter}
+            alt="Anivoflix"
+            width={932}
+            height={156}
+            className="w-[300px] sm:w-[380px] md:w-[460px] max-w-[88%] h-auto object-contain"
+          />
 
           <div className="grid grid-cols-3 gap-1.5 sm:gap-2 mt-1 w-full max-w-[260px] sm:max-w-sm">
             {socials.map((s) => (
