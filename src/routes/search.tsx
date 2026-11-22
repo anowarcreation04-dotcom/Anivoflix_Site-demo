@@ -5,7 +5,8 @@ import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { Header } from "@/components/Header";
 import { MovieCard } from "@/components/MovieCard";
-import { fetchSearchMovies } from "@/lib/movies";
+import { fetchSearchMovies, fetchMovies } from "@/lib/movies";
+import type { Movie } from "@/lib/movies";
 
 export const Route = createFileRoute("/search")({
   validateSearch: z.object({ q: z.string().optional().default("") }),
@@ -23,6 +24,115 @@ export const Route = createFileRoute("/search")({
 });
 
 const MAX_SUGGESTIONS = 8;
+const MAX_TRENDING_CHIPS = 10;
+const MAX_TRENDING_POSTS = 12;
+
+function SectionTitle({ children }: { children: React.ReactNode }) {
+  return (
+    <h2 className="flex items-center gap-2 text-lg sm:text-2xl font-bold tracking-tight text-white">
+      <span className="w-1 h-5 rounded-full bg-gradient-to-b from-purple-500 to-pink-400" />
+      {children}
+    </h2>
+  );
+}
+
+/**
+ * Shown when the search box is empty:
+ * 1) Trending searches (tap a name to search it)
+ * 2) Trending now (poster row of trending posts)
+ */
+function TrendingBlock({ onPick }: { onPick: (title: string) => void }) {
+  // Same query key as the home page, so it is usually already cached.
+  const { data: trending = [], isLoading } = useQuery({
+    queryKey: ["home", "trending"],
+    queryFn: () => fetchMovies({ onlyPublished: true, trendingOnly: true, limitCount: 12 }),
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
+  });
+
+  const posts = (trending as Movie[]).slice(0, MAX_TRENDING_POSTS);
+
+  const chips = (() => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const m of trending as Movie[]) {
+      const t = (m.title ?? "").trim();
+      const key = t.toLowerCase();
+      if (!t || seen.has(key)) continue;
+      seen.add(key);
+      out.push(t);
+      if (out.length >= MAX_TRENDING_CHIPS) break;
+    }
+    return out;
+  })();
+
+  if (!isLoading && posts.length === 0) {
+    return <p className="text-muted-foreground text-center py-16 px-4">Type a title to search the catalog.</p>;
+  }
+
+  return (
+    <div className="max-w-7xl mx-auto py-6 space-y-8">
+      <section className="space-y-3 px-4 sm:px-6">
+        <SectionTitle>Trending Searches</SectionTitle>
+        <div className="flex flex-wrap gap-2">
+          {isLoading
+            ? Array.from({ length: 6 }).map((_, i) => (
+                <span key={i} className="h-9 w-28 rounded-full bg-white/[0.06] animate-pulse" />
+              ))
+            : chips.map((title) => (
+                <button
+                  key={title}
+                  type="button"
+                  onClick={() => onPick(title)}
+                  className="rounded-full bg-white/[0.07] px-3.5 py-2 text-[13px] sm:text-sm font-semibold text-white/85 transition hover:bg-pink-500/20 hover:text-white active:scale-95"
+                >
+                  {title}
+                </button>
+              ))}
+        </div>
+      </section>
+
+      <section className="space-y-3">
+        <div className="px-4 sm:px-6">
+          <SectionTitle>Trending Now</SectionTitle>
+        </div>
+        <div className="flex gap-2.5 sm:gap-4 overflow-x-auto no-scrollbar px-4 sm:px-6 pb-2 snap-x">
+          {isLoading
+            ? Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="w-[31%] sm:w-[170px] shrink-0">
+                  <div className="aspect-[2/3] rounded-xl bg-white/[0.05] animate-pulse" />
+                </div>
+              ))
+            : posts.map((m) => {
+                const img = m.poster_url ?? m.backdrop_url ?? "";
+                return (
+                  <a
+                    key={m.id}
+                    href={`/movie/${encodeURIComponent(m.id)}`}
+                    className="group w-[31%] sm:w-[170px] shrink-0 snap-start"
+                  >
+                    <div className="aspect-[2/3] overflow-hidden rounded-xl bg-white/[0.05] border border-white/5">
+                      {img && (
+                        <img
+                          src={img}
+                          alt={m.title}
+                          loading="lazy"
+                          decoding="async"
+                          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        />
+                      )}
+                    </div>
+                    <p className="mt-2 text-center text-[12px] sm:text-sm font-semibold leading-snug text-white line-clamp-2">
+                      {m.title}
+                    </p>
+                  </a>
+                );
+              })}
+        </div>
+      </section>
+    </div>
+  );
+}
 
 function SearchPage() {
   const { q } = Route.useSearch();
@@ -149,9 +259,9 @@ function SearchPage() {
 
       {typing ? (
         /* Typing: name suggestions only. Tapping one runs that search. */
-        <div className="max-w-7xl mx-auto sm:px-6">
+        <div className={"max-w-7xl mx-auto" + (text.trim() ? " sm:px-6" : "")}>
           {!text.trim() ? (
-            <p className="text-muted-foreground text-center py-16 px-4">Type a title to search the catalog.</p>
+            <TrendingBlock onPick={runSearch} />
           ) : suggestions.length === 0 ? (
             <p className="text-muted-foreground text-center py-16 px-4">
               {suggesting || liveTerm !== text.trim() ? "Searching…" : `No matches for "${text.trim()}".`}
@@ -175,9 +285,9 @@ function SearchPage() {
           )}
         </div>
       ) : (
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+        <div className={!term ? "" : "max-w-7xl mx-auto px-4 sm:px-6 py-6"}>
           {!term ? (
-            <p className="text-muted-foreground text-center py-16">Type a title to search the catalog.</p>
+            <TrendingBlock onPick={runSearch} />
           ) : isFetching && movies.length === 0 ? (
             <p className="text-muted-foreground text-center py-16">Searching…</p>
           ) : movies.length === 0 ? (
