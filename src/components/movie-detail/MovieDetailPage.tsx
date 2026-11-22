@@ -1046,15 +1046,15 @@ function Player({
       
 
 
-      {/* Small fullscreen + rotate button for embedded (iframe) players, always visible */}
+      {/* Fullscreen + rotate button for embedded (iframe) players. Sits in the player's bottom control row, exactly over the host's own fullscreen icon. */}
       {embed && src && (
         <button
           type="button"
           onClick={toggleRotateFullscreen}
           aria-label={isFs ? "ছোট করো" : "ঘোরাও"}
-          className="absolute right-2 bottom-12 z-20 w-7 h-7 rounded-full bg-gradient-to-br from-violet-500 via-fuchsia-500 to-pink-500 text-white flex items-center justify-center border border-white/20 active:scale-90 transition"
+          className="absolute right-[11px] bottom-[6px] z-20 w-8 h-8 rounded-full bg-gradient-to-br from-violet-500 via-fuchsia-500 to-pink-500 text-white flex items-center justify-center border border-white/20 active:scale-90 transition"
         >
-          {isFs ? <Minimize className="w-3.5 h-3.5" /> : <Smartphone className="w-3.5 h-3.5 -rotate-90" />}
+          {isFs ? <Minimize className="w-4 h-4" /> : <Smartphone className="w-4 h-4 -rotate-90" />}
         </button>
       )}
 
