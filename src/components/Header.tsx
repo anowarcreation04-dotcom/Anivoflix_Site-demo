@@ -274,7 +274,7 @@ export function Header() {
         <button
           type="button"
           aria-label="Search"
-          onClick={() => setSearchOpen((v) => !v)}
+          onClick={() => navigate({ to: "/search", search: { q: "" } })}
           className="md:hidden p-2 rounded-full text-white/80 hover:text-white hover:bg-white/10 shrink-0"
         >
           <Search className="h-5 w-5" />
