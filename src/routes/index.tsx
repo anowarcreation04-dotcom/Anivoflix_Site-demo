@@ -93,24 +93,24 @@ function Home_() {
         <HeroSlider movies={featured.length > 0 ? featured : newest.slice(0, 5)} intervalMs={2500} />
       )}
 
-      <div className="max-w-7xl mx-auto py-10 space-y-10 w-full flex-1 px-4">
+      <div className="max-w-7xl mx-auto py-10 space-y-10 w-full flex-1 px-0 sm:px-4">
         <MovieRow title="Trending" movies={trending.slice(0, 12)} isLoading={trendingLoading} />
 
         <section className="space-y-4">
-          <div className="flex items-center justify-between -mx-4 px-4 sm:mx-0 sm:px-6">
+          <div className="flex items-center justify-between px-3 sm:px-6">
             <h2 className="text-lg sm:text-2xl font-bold tracking-tight text-white flex items-center gap-2">
               <span className="w-1 h-5 rounded-full bg-gradient-to-b from-purple-500 to-pink-400" />
               New Release
             </h2>
           </div>
           {newestLoading ? (
-            <div className="grid grid-cols-3 gap-2 sm:gap-4 -mx-4 px-2.5 sm:mx-0 sm:px-6">
+            <div className="grid grid-cols-3 gap-2 sm:gap-4 px-3 sm:px-6">
               {Array.from({ length: 12 }).map((_, i) => (
                 <div key={i} className="aspect-[2/3] rounded-2xl bg-white/[0.04] border border-white/5" />
               ))}
             </div>
           ) : (
-            <div className="grid grid-cols-3 gap-2 sm:gap-4 -mx-4 px-2.5 sm:mx-0 sm:px-6">
+            <div className="grid grid-cols-3 gap-2 sm:gap-4 px-3 sm:px-6">
               {newVisible.map((movie: any) => (
                 <div key={movie.id} className="min-w-0">
                   <MovieRowCard movie={movie} />
