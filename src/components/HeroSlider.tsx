@@ -3,8 +3,9 @@ import { Play } from "lucide-react";
 import type { Movie } from "@/lib/movies";
 
 /**
- * Compact cinematic slider — DRAMA PLAY style.
- * Left: badges + title + Watch Now button. Right: floating 2:3 poster.
+ * Full-width (edge-to-edge) cinematic slider — DRAMA PLAY style.
+ * Left: badges + title + Watch Now button. Right: floating 2:3 poster (poster_url).
+ * Background: lightly blurred backdrop (backdrop_url).
  * Auto-slide every 2.5s, pauses on hover, supports pointer/touch swipe.
  */
 export function HeroSlider({ movies, intervalMs = 2500 }: { movies: Movie[]; intervalMs?: number }) {
@@ -24,7 +25,7 @@ export function HeroSlider({ movies, intervalMs = 2500 }: { movies: Movie[]; int
 
   if (movies.length === 0) {
     return (
-      <section className="relative overflow-hidden mx-2 sm:mx-3 mt-2 rounded-[14px] bg-black/40 backdrop-blur-none border border-white/5 flex flex-col items-center justify-center text-center h-[240px] sm:h-[340px] md:h-[400px] lg:h-[460px]">
+      <section className="relative overflow-hidden w-full mt-2 rounded-none bg-black/40 backdrop-blur-none border border-white/5 flex flex-col items-center justify-center text-center h-[240px] sm:h-[340px] md:h-[400px] lg:h-[460px]">
         <div className="space-y-4 animate-in fade-in duration-700">
           <p className="text-white/20 font-display font-black text-4xl sm:text-6xl lg:text-8xl uppercase tracking-tighter italic select-none">
             No Post
@@ -59,7 +60,7 @@ export function HeroSlider({ movies, intervalMs = 2500 }: { movies: Movie[]; int
 
   return (
     <section
-      className="relative overflow-hidden mx-2 sm:mx-3 mt-2 rounded-[14px] bg-black touch-pan-y select-none h-[240px] sm:h-[340px] md:h-[400px] lg:h-[460px]"
+      className="relative overflow-hidden w-full mt-2 rounded-none bg-black touch-pan-y select-none h-[240px] sm:h-[340px] md:h-[400px] lg:h-[460px]"
       onMouseEnter={() => { pausedRef.current = true; }}
       onMouseLeave={() => { pausedRef.current = false; }}
       onPointerDown={onPointerDown}
@@ -87,6 +88,7 @@ export function HeroSlider({ movies, intervalMs = 2500 }: { movies: Movie[]; int
               href={`/movie/${encodeURIComponent(m.id)}`}
               className="relative shrink-0 w-full h-full overflow-hidden group"
             >
+              {/* Blurred backdrop */}
               {bg && isNear && (
                 <img
                   src={bg}
@@ -94,42 +96,56 @@ export function HeroSlider({ movies, intervalMs = 2500 }: { movies: Movie[]; int
                   loading={idx === i ? "eager" : "lazy"}
                   decoding="async"
                   fetchPriority={idx === i ? "high" : "auto"}
-                  className="absolute inset-0 h-full w-full object-cover"
+                  className="absolute inset-0 h-full w-full object-cover scale-110 blur-[3px] brightness-[0.8]"
                 />
               )}
-              {/* Refined gradient overlay: bottom-heavy to clear space for text and make it readable */}
+              {/* Gradient overlay: darker on the left (text side) and at the bottom */}
               <div
                 className="absolute inset-0 z-[2]"
                 style={{
-                  background: "linear-gradient(to top, rgba(13,14,18,1) 0%, rgba(13,14,18,0.7) 30%, transparent 60%, rgba(13,14,18,0.4) 100%)"
+                  background:
+                    "linear-gradient(to right, rgba(13,14,18,0.85) 0%, rgba(13,14,18,0.45) 55%, rgba(13,14,18,0.15) 100%), linear-gradient(to top, rgba(13,14,18,1) 0%, rgba(13,14,18,0.35) 28%, transparent 55%)",
                 }}
               />
 
-              {/* Centered content design for a cleaner "Cinematic" look */}
-              <div className="absolute inset-x-0 bottom-0 z-[4] p-6 sm:p-10 flex flex-col items-center text-center">
-                <div className="flex items-center justify-center gap-2 mb-3">
+              {/* Left: badges + title + Watch Now */}
+              <div className="absolute inset-0 z-[4] flex flex-col items-start justify-center text-left pl-5 sm:pl-10 pr-[140px] sm:pr-[220px] md:pr-[250px] lg:pr-[290px]">
+                <div className="flex items-center gap-2 mb-2 sm:mb-3 flex-wrap">
                   <span className="text-[10px] font-black uppercase tracking-widest rounded-sm px-2 py-0.5 bg-gradient-to-r from-purple-600 to-pink-500 text-white shadow-lg shadow-purple-500/20">
                     Trending
                   </span>
-                  {m.year && <span className="text-xs font-bold text-white/60 tracking-wider px-2 border-l border-white/20">{m.year}</span>}
+                  {m.year && <span className="text-xs font-bold text-white/60 tracking-wider pl-2 border-l border-white/20">{m.year}</span>}
                   {m.languages && m.languages.length > 0 && (
-                    <span className="text-xs font-bold text-white/60 tracking-wider px-2 border-l border-white/20">{m.languages[0]}</span>
+                    <span className="text-xs font-bold text-white/60 tracking-wider pl-2 border-l border-white/20">{m.languages[0]}</span>
                   )}
                 </div>
 
-                <h1 className="text-2xl sm:text-4xl md:text-5xl lg:text-6xl font-display font-black leading-tight text-white mb-6 drop-shadow-2xl max-w-4xl tracking-tighter">
+                <h1 className="text-xl sm:text-3xl md:text-4xl lg:text-5xl font-display font-black leading-tight text-white mb-3 sm:mb-5 drop-shadow-2xl tracking-tighter line-clamp-3">
                   {m.title}
                 </h1>
 
-                <div className="flex items-center gap-4">
-                  <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-full bg-white/10 backdrop-blur-none border border-white/20 flex items-center justify-center group-hover:bg-purple-600 group-hover:border-purple-500 transition-all duration-300 shadow-xl">
-                    <Play className="w-5 h-5 sm:w-6 sm:h-6 fill-white text-white translate-x-0.5" />
+                <div className="flex items-center gap-3 sm:gap-4">
+                  <div className="h-10 w-10 sm:h-14 sm:w-14 rounded-full bg-white/10 border border-white/20 flex items-center justify-center group-hover:bg-purple-600 group-hover:border-purple-500 transition-all duration-300 shadow-xl">
+                    <Play className="w-4 h-4 sm:w-6 sm:h-6 fill-white text-white translate-x-0.5" />
                   </div>
-                  <span className="text-sm sm:text-base font-black uppercase tracking-[0.2em] text-white group-hover:text-purple-400 transition-colors">
+                  <span className="text-xs sm:text-base font-black uppercase tracking-[0.2em] text-white group-hover:text-purple-400 transition-colors">
                     Watch Now
                   </span>
                 </div>
               </div>
+
+              {/* Right: floating poster */}
+              {poster && isNear && (
+                <div className="absolute right-4 sm:right-10 top-1/2 -translate-y-1/2 z-[4] aspect-[2/3] h-[170px] sm:h-[250px] md:h-[300px] lg:h-[340px] overflow-hidden rounded-xl border-2 border-white/25 shadow-2xl shadow-black/60 ring-1 ring-purple-500/30">
+                  <img
+                    src={poster}
+                    alt={m.title}
+                    loading={idx === i ? "eager" : "lazy"}
+                    decoding="async"
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+              )}
             </a>
           );
         })}
