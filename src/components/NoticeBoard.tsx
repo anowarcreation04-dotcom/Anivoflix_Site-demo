@@ -1,18 +1,15 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Megaphone, ExternalLink, Sparkles, X } from "lucide-react";
+import { Megaphone, ExternalLink } from "lucide-react";
 import { fetchNotices } from "@/lib/notices";
 
 const HEAD_FONT = { fontFamily: "'Baloo Da 2', 'Hind Siliguri', 'Noto Sans Bengali', sans-serif" } as const;
 const BODY_FONT = { fontFamily: "'Hind Siliguri', 'Noto Sans Bengali', sans-serif" } as const;
 
-// Lives only in memory: it resets on every fresh visit or page reload, so the
-// notice shows again each time someone enters the site. It only stays closed
-// while the visitor keeps browsing inside the same open session.
-let dismissedThisVisit = false;
+const ROTATE_MS = 4000;
 
 export function NoticeBoard() {
-  const [dismissed, setDismissed] = useState(dismissedThisVisit);
+  const [index, setIndex] = useState(0);
 
   const { data } = useQuery({
     queryKey: ["site", "notices"],
@@ -21,85 +18,99 @@ export function NoticeBoard() {
     refetchOnWindowFocus: false,
   });
 
-  if (!data || !data.is_enabled) return null;
-  const items = data.items.filter((i) => i.is_active && (i.title.trim() || i.text.trim()));
-  if (items.length === 0) return null;
+  const items = (data?.items ?? []).filter((i) => i.is_active && (i.title.trim() || i.text.trim()));
+  const count = items.length;
+  const enabled = !!data?.is_enabled && count > 0;
 
-  if (dismissed) return null;
+  // Keep the index valid if the list shrinks.
+  useEffect(() => {
+    if (index >= count && count > 0) setIndex(0);
+  }, [count, index]);
 
-  const dismiss = () => {
-    dismissedThisVisit = true;
-    setDismissed(true);
-  };
+  // Auto-switch every 4 seconds. Re-armed after every change, so tapping a dot
+  // also restarts the 4 second timer.
+  useEffect(() => {
+    if (!enabled || count < 2) return;
+    const t = setTimeout(() => setIndex((i) => (i + 1) % count), ROTATE_MS);
+    return () => clearTimeout(t);
+  }, [enabled, count, index]);
+
+  if (!enabled) return null;
+
+  const n = items[Math.min(index, count - 1)];
 
   return (
-    <section className="max-w-7xl mx-auto w-full px-3 sm:px-6 pt-5">
-      <div className="relative overflow-hidden rounded-3xl border border-purple-500/25 bg-gradient-to-b from-purple-500/[0.08] to-white/[0.02] shadow-[0_0_40px_-12px_rgba(168,85,247,0.45)]">
-        <div className="pointer-events-none absolute -top-16 -right-16 h-44 w-44 rounded-full bg-pink-500/20 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-20 -left-16 h-44 w-44 rounded-full bg-purple-600/20 blur-3xl" />
+    <section className="max-w-7xl mx-auto w-full px-3 sm:px-6 pt-4">
+      <style>{`@keyframes noticeFade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}`}</style>
+      <div className="relative overflow-hidden rounded-2xl border border-purple-500/25 bg-gradient-to-b from-purple-500/[0.08] to-white/[0.02] shadow-[0_0_30px_-12px_rgba(168,85,247,0.45)]">
+        {/* left accent bar */}
+        <span className="pointer-events-none absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-purple-500 to-pink-500" />
 
-        <button
-          type="button"
-          onClick={dismiss}
-          aria-label="নোটিশ বন্ধ করুন"
-          className="absolute top-3 right-3 z-10 flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-black/40 text-white/60 transition hover:bg-pink-500/20 hover:text-white hover:border-pink-400/40 active:scale-90"
-        >
-          <X size={16} />
-        </button>
-
-        <div className="relative flex items-center gap-3 pl-5 pr-14 pt-5 pb-4">
-          <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-purple-600 to-pink-500 shadow-lg shadow-pink-500/30">
-            <Megaphone size={18} className="text-white" />
-            <span className="absolute -top-0.5 -right-0.5 flex h-3 w-3">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-pink-400 opacity-75" />
-              <span className="relative inline-flex h-3 w-3 rounded-full bg-pink-500 ring-2 ring-[#0a0a0f]" />
-            </span>
-          </div>
-          <div className="min-w-0">
-            <h2 style={HEAD_FONT} className="bg-gradient-to-r from-white via-purple-200 to-pink-300 bg-clip-text text-2xl sm:text-3xl font-extrabold leading-tight tracking-normal text-transparent break-words">
-              {data.headline}
+        {/* top bar */}
+        <div className="flex items-center justify-between gap-3 border-b border-white/[0.07] bg-black/20 pl-5 pr-4 py-2.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="h-2 w-2 shrink-0 rounded-full bg-pink-500" />
+            <Megaphone size={15} className="shrink-0 text-pink-300" />
+            <h2
+              style={HEAD_FONT}
+              className="truncate bg-gradient-to-r from-white via-purple-200 to-pink-300 bg-clip-text text-[14px] font-extrabold uppercase tracking-wider text-transparent"
+            >
+              {data!.headline}
             </h2>
-            <div className="mt-1 h-0.5 w-12 rounded-full bg-gradient-to-r from-purple-500 to-pink-400" />
           </div>
+
+          {count > 1 && (
+            <div className="flex shrink-0 items-center gap-1.5">
+              {items.map((it, i) => (
+                <button
+                  key={it.id}
+                  type="button"
+                  onClick={() => setIndex(i)}
+                  aria-label={`নোটিশ ${i + 1}`}
+                  className={`h-1.5 rounded-full transition-all duration-300 ${
+                    i === index ? "w-6 bg-gradient-to-r from-purple-500 to-pink-400" : "w-1.5 bg-white/25"
+                  }`}
+                />
+              ))}
+            </div>
+          )}
         </div>
 
-        <ul className="relative space-y-2.5 px-3 pb-3 sm:px-4 sm:pb-4">
-          {items.map((n, idx) => (
-            <li
-              key={n.id}
-              className="group relative flex gap-3 rounded-2xl border border-white/[0.06] bg-black/30 p-3.5 backdrop-blur-sm transition hover:border-purple-400/30 hover:bg-black/40"
+        {/* content (changes every 4s when there is more than one notice) */}
+        <div
+          key={n.id}
+          style={{ animation: "noticeFade .35s ease-out" }}
+          className="flex flex-col items-center gap-2 px-5 py-4 text-center"
+        >
+          {n.title.trim() && (
+            <p
+              style={HEAD_FONT}
+              className="text-[16px] sm:text-lg font-extrabold leading-snug text-white break-words"
             >
-              <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-purple-600/80 to-pink-500/80 text-[11px] font-black text-white">
-                {idx + 1}
-              </span>
-              <div className="min-w-0 flex-1 space-y-1.5">
-                {n.title.trim() && (
-                  <p style={HEAD_FONT} className="flex items-start gap-1.5 text-[17px] sm:text-xl font-bold leading-tight tracking-normal text-white break-words">
-                    <Sparkles size={15} className="mt-1.5 shrink-0 text-pink-400" />
-                    <span>{n.title}</span>
-                  </p>
-                )}
-                {n.text.trim() && (
-                  <p style={BODY_FONT} className="text-[15px] sm:text-base font-medium leading-[1.75] tracking-normal text-white/75 whitespace-pre-line break-words">
-                    {n.text}
-                  </p>
-                )}
-                {n.link_url.trim() && (
-                  <a
-                    style={BODY_FONT}
-                    href={n.link_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-purple-600 to-pink-600 px-4 py-1.5 text-[13px] font-bold text-white shadow-md shadow-pink-600/25 transition hover:scale-[1.03] hover:opacity-95 active:scale-95"
-                  >
-                    {n.link_label.trim() || "বিস্তারিত দেখুন"}
-                    <ExternalLink size={12} />
-                  </a>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
+              {n.title}
+            </p>
+          )}
+          {n.text.trim() && (
+            <p
+              style={BODY_FONT}
+              className="text-[15px] sm:text-base font-medium leading-[1.7] text-white/75 whitespace-pre-line break-words"
+            >
+              {n.text}
+            </p>
+          )}
+          {n.link_url.trim() && (
+            <a
+              style={BODY_FONT}
+              href={n.link_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-purple-600 to-pink-600 px-4 py-1.5 text-[13px] font-bold text-white shadow-md shadow-pink-600/25 transition hover:scale-[1.03] active:scale-95"
+            >
+              {n.link_label.trim() || "বিস্তারিত দেখুন"}
+              <ExternalLink size={12} />
+            </a>
+          )}
+        </div>
       </div>
     </section>
   );
