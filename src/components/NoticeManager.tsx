@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import { AdBlockNoticeManager } from "@/components/AdBlockNoticeManager";
 import { DEFAULT_NOTICES, fetchNotices, saveNotices, setNoticesEnabled, DEFAULT_DESCRIPTION_HEADING, fetchDescriptionHeading, saveDescriptionHeading, type NoticeItem, type NoticeSettings } from "@/lib/notices";
 
 const newItem = (): NoticeItem => ({
@@ -161,6 +162,8 @@ export function NoticeManager() {
           {descSaving ? "Saving..." : "Save Heading"}
         </Button>
       </div>
+
+      <AdBlockNoticeManager />
     </div>
   );
 }
