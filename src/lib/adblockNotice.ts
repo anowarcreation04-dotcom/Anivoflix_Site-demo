@@ -15,7 +15,7 @@ export type AdBlockNoticeSettings = {
 
 export const DEFAULT_ADBLOCK_NOTICE: AdBlockNoticeSettings = {
   is_enabled: true,
-  label: "ATTENTION",
+  label: "সতর্কবার্তা",
   title: "অ্যাডব্লকার চালু আছে",
   message:
     "**বিজ্ঞাপনের আয়** দিয়েই আমরা আমাদের সার্ভার চালাই। সাইট সচল রাখতে অনুগ্রহ করে **অ্যাডব্লকার বন্ধ করে দিন**।",
