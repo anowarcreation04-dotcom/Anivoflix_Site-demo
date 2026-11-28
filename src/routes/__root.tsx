@@ -18,6 +18,7 @@ import { SplashScreen } from "@/components/SplashScreen";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { injectGlobalPopunderAds, injectGlobalPageAds, isPopunderLoaded } from "@/lib/adGate";
 import { AdBanner } from "@/components/AdBanner";
+import { AdBlockNotice } from "@/components/AdBlockNotice";
 
 function NotFoundComponent() {
   return (
@@ -233,6 +234,7 @@ function RootComponent() {
       {!isAdminPage && <Footer />}
       {!isAdminPage && <BottomNav />}
       <Toaster theme="dark" position="top-center" />
+      {!isAdminPage && <AdBlockNotice />}
     </QueryClientProvider>
   );
 }
