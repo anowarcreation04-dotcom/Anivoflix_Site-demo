@@ -12,7 +12,10 @@ import {
 function renderMessage(message: string): ReactNode[] {
   return message.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
     part.startsWith("**") && part.endsWith("**") && part.length > 4 ? (
-      <span key={i} className="text-red-300 font-semibold">
+      <span
+        key={i}
+        className="box-decoration-clone rounded-md bg-red-500/30 px-[7px] py-px font-semibold text-white"
+      >
         {part.slice(2, -2)}
       </span>
     ) : (
@@ -87,6 +90,7 @@ export function AdBlockNotice() {
       <div
         className="w-full max-w-md rounded-[20px] border-[1.5px] border-red-500/75 bg-[#14121b] px-5 pt-7 pb-6 text-center"
         style={{
+          fontFamily: "'Hind Siliguri', 'Baloo Da 2', sans-serif",
           boxShadow:
             "0 0 22px rgba(239,68,68,0.55), 0 0 60px rgba(239,68,68,0.28), inset 0 0 18px rgba(239,68,68,0.10)",
         }}
@@ -99,22 +103,21 @@ export function AdBlockNotice() {
         </div>
 
         {settings.label && (
-          <p className="mb-1.5 text-xs font-medium tracking-[0.22em] text-red-400">{settings.label}</p>
+          <div className="mb-2.5 flex items-center justify-center gap-2.5">
+            <span className="h-px w-[34px] bg-red-500/70" />
+            <span className="text-[13px] font-semibold tracking-[0.25em] text-red-400">{settings.label}</span>
+            <span className="h-px w-[34px] bg-red-500/70" />
+          </div>
         )}
 
         <h2
           id="adblock-title"
-          className="mb-3 bg-gradient-to-r from-white via-red-200 to-red-400 bg-clip-text text-2xl font-bold leading-snug text-transparent"
+          className="mb-3 bg-gradient-to-r from-white via-red-200 to-red-400 bg-clip-text text-[28px] font-bold leading-[1.3] text-transparent"
         >
           {settings.title}
         </h2>
 
-        <div
-          className="mx-auto mb-4 h-[3px] w-12 rounded-full bg-red-500"
-          style={{ boxShadow: "0 0 10px rgba(239,68,68,0.8)" }}
-        />
-
-        <p className="mb-5 whitespace-pre-line text-[15px] leading-[1.8] text-white/80">
+        <p className="mb-5 whitespace-pre-line text-base font-normal leading-[1.9] text-white/80">
           {renderMessage(settings.message)}
         </p>
 
