@@ -16,6 +16,8 @@ export const MovieCard = memo(function MovieCard({ movie, preferredLanguage }: {
     : undefined;
   const language = matchedLanguage || movie.languages?.[0] || "ENG";
   const languageLabel = language.toLowerCase() === "english" ? "ENG" : language;
+  // Same rule the 18+ page uses: type "18+" OR the title contains "18+".
+  const isAdult = movie.type === "18+" || (movie.title || "").toLowerCase().includes("18+");
   const season = movie.season || ((movie.type === "Series" || movie.type === "Mini Drama") ? "S01" : "");
 
   return (
@@ -39,9 +41,19 @@ export const MovieCard = memo(function MovieCard({ movie, preferredLanguage }: {
         )}
 
         <div className="absolute top-1.5 left-1.5 z-10">
-          <div className="bg-black/70 text-[8px] sm:text-[9px] font-bold px-1.5 py-0.5 rounded-md border border-white/15 text-cyan-200 tracking-wider">
-            {movie.quality || "HD"}
-          </div>
+          {isAdult ? (
+            <div
+              aria-label="18+"
+              title="18+"
+              className="h-7 w-7 sm:h-8 sm:w-8 rounded-full bg-black/85 border-2 border-red-500 flex items-center justify-center text-[10px] sm:text-[11px] font-black text-white leading-none"
+            >
+              18<span className="text-red-500">+</span>
+            </div>
+          ) : (
+            <div className="bg-black/70 text-[8px] sm:text-[9px] font-bold px-1.5 py-0.5 rounded-md border border-white/15 text-cyan-200 tracking-wider">
+              {movie.quality || "HD"}
+            </div>
+          )}
         </div>
 
         {season && (
