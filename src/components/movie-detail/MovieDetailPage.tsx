@@ -441,6 +441,20 @@ export function MoviePage() {
     }
   };
 
+  // Starts one episode for real (this is where the Direct Link ad gate sits).
+  const playEpisode = (episodeIndex: number) => {
+    const ep = displayEpisodeList[episodeIndex];
+    if (!ep) return;
+    const url = extractEmbedSrc(ep.url);
+    if (!url) return;
+
+    const originalIndex = episodeList.findIndex((item: any) => item.id === ep.id);
+    const buttonKeySuffix = ep.id || `${episodeIndex}`;
+    const targetIndex = originalIndex >= 0 ? originalIndex : episodeIndex;
+    setSelectedEpisode(targetIndex);
+    runGatedClick(`player-${id}-${buttonKeySuffix}`, directLinks.player, () => startPlaying(targetIndex));
+  };
+
   const handleEpisodeClick = (episodeIndex: number) => {
     const ep = displayEpisodeList[episodeIndex];
     if (!ep || !episodeAction) return;
@@ -449,11 +463,17 @@ export function MoviePage() {
 
     const originalIndex = episodeList.findIndex((item: any) => item.id === ep.id);
     const buttonKeySuffix = ep.id || `${episodeIndex}`;
-    setSelectedEpisode(originalIndex >= 0 ? originalIndex : episodeIndex);
+    const targetIndex = originalIndex >= 0 ? originalIndex : episodeIndex;
+
     if (episodeAction === "play") {
-      const targetIndex = originalIndex >= 0 ? originalIndex : episodeIndex;
-      runGatedClick(`player-${id}-${buttonKeySuffix}`, directLinks.player, () => startPlaying(targetIndex));
+      // Tapping the episode that is already playing changes nothing.
+      if (playing && targetIndex === selectedEpisode) return;
+      // Every episode now opens with the same thumbnail + big Play button as
+      // the first one. The video only starts when that Play button is tapped.
+      setSelectedEpisode(targetIndex);
+      setPlaying(false);
     } else {
+      setSelectedEpisode(targetIndex);
       runGatedClick(`download-${id}-${buttonKeySuffix}`, directLinks.download, () =>
         window.open(url, "_blank", "noopener,noreferrer")
       );
@@ -461,8 +481,14 @@ export function MoviePage() {
   };
 
   const handleBigPlay = () => {
-    if (isEpisodeContent && episodeList.length > 0) handleEpisodeClick(0);
-    else handleServerChoice("main");
+    if (isEpisodeContent && episodeList.length > 0) {
+      // Play the episode that is currently selected (not always episode 1).
+      const selectedId = episodeList[selectedEpisode]?.id;
+      const idx = displayEpisodeList.findIndex((item: any) => item.id === selectedId);
+      playEpisode(idx >= 0 ? idx : 0);
+    } else {
+      handleServerChoice("main");
+    }
   };
 
   const toggleWatchlist = async () => {
