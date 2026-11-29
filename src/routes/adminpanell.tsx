@@ -42,7 +42,7 @@ export const Route = createFileRoute("/adminpanell")({
   component: AdminContent,
 });
 
-type Tab = "dashboard" | "movies" | "series" | "anime" | "tv-shows" | "mini-drama" | "serial" | "adult" | "stars" | "categories" | "settings" | "ads" | "notices" | "comments";
+type Tab = "dashboard" | "movies" | "series" | "anime" | "tv-shows" | "mini-drama" | "web-series" | "serial" | "adult" | "stars" | "categories" | "settings" | "ads" | "notices" | "comments";
 
 // Default public site domain used to build shareable links for posts.
 // The admin can change it from Settings > Share Link Domain.
@@ -368,6 +368,7 @@ export function AdminContent() {
     anime: movies.filter((m: Movie) => m.type === "Anime").length,
     tvShows: movies.filter((m: Movie) => m.type === "TV Show").length,
     miniDrama: movies.filter((m: Movie) => m.type === "Mini Drama").length,
+    webSeries: movies.filter((m: Movie) => m.type === "Web Series").length,
     serial: movies.filter((m: Movie) => m.type === "Serial").length,
     adult: movies.filter((m: Movie) => m.type === "18+" || m.title.toLowerCase().includes("18+")).length,
     totalViews: movies.reduce((sum: number, m: Movie) => sum + (m.view_count || 0), 0),
@@ -532,7 +533,7 @@ export function AdminContent() {
       // Season/Episode management. Series-like types always use it. A "Movie"
       // can optionally use it too: a new Movie only gets seasons when the admin
       // added some; an existing Movie is re-synced so removed seasons are deleted.
-      const episodeTypes = ["Series", "Mini Drama", "Anime", "Serial", "TV Show", "18+"];
+      const episodeTypes = ["Series", "Mini Drama", "Web Series", "Anime", "Serial", "TV Show", "18+"];
       const isMovieType = movieData.type === "Movie";
       const syncSeasons =
         episodeTypes.includes(movieData.type) ||
@@ -716,6 +717,7 @@ export function AdminContent() {
               <NavItem active={activeTab === "serial"} icon={<Tv size={14} />} label="Serial" onClick={() => { setActiveTab("serial"); setIsSidebarOpen(false); }} />
               <NavItem active={activeTab === "tv-shows"} icon={<Tv size={14} />} label="TV Shows" onClick={() => { setActiveTab("tv-shows"); setIsSidebarOpen(false); }} />
               <NavItem active={activeTab === "mini-drama"} icon={<PlayCircle size={14} />} label="Mini Drama" onClick={() => { setActiveTab("mini-drama"); setIsSidebarOpen(false); }} />
+              <NavItem active={activeTab === "web-series"} icon={<Tv size={14} />} label="Web Series" onClick={() => { setActiveTab("web-series"); setIsSidebarOpen(false); }} />
               <NavItem active={activeTab === "adult"} icon={<Tv size={14} />} label="18+" onClick={() => { setActiveTab("adult"); setIsSidebarOpen(false); }} />
               <NavItem active={activeTab === "categories"} icon={<Tag size={14} />} label="Categories" onClick={() => { setActiveTab("categories"); setIsSidebarOpen(false); }} />
               <NavItem active={activeTab === "settings"} icon={<Settings size={14} />} label="Site Settings" onClick={() => { setActiveTab("settings"); setIsSidebarOpen(false); }} />
@@ -754,6 +756,7 @@ export function AdminContent() {
                     if (activeTab === "serial") type = "Serial";
                     if (activeTab === "tv-shows") type = "TV Show";
                     if (activeTab === "mini-drama") type = "Mini Drama";
+                    if (activeTab === "web-series") type = "Web Series";
                     if (activeTab === "adult") type = "18+";
                     setActiveSeasonId(null);
                     setMovieDialog({ open: true, draft: { ...movieDialog.draft, type, season: movieDialog.draft.season || "S01", seasons: [], episodes: [], subcollectionsLoaded: false, deletedEpisodeIds: [] } });
@@ -787,6 +790,7 @@ export function AdminContent() {
               <StatCard label="Serial" value={stats.serial} icon={<Tv className="text-red-400" size={14} />} loading={isLoadingMovies} />
               <StatCard label="TV Shows" value={stats.tvShows} icon={<Tv className="text-cyan-400" size={14} />} loading={isLoadingMovies} />
               <StatCard label="Mini Dramas" value={stats.miniDrama} icon={<PlayCircle className="text-emerald-400" size={14} />} />
+              <StatCard label="Web Series" value={stats.webSeries} icon={<Tv className="text-violet-400" size={14} />} loading={isLoadingMovies} />
               <StatCard label="18+" value={stats.adult} icon={<Tv className="text-rose-400" size={14} />} loading={isLoadingMovies} />
               <StatCard label="Total Views" value={stats.totalViews} icon={<Eye className="text-green-400" size={14} />} loading={isLoadingMovies} />
 
@@ -819,7 +823,7 @@ export function AdminContent() {
             </div>
           )}
 
-          {["movies", "series", "anime", "tv-shows", "mini-drama", "serial", "adult"].includes(activeTab) && (
+          {["movies", "series", "anime", "tv-shows", "mini-drama", "web-series", "serial", "adult"].includes(activeTab) && (
             <div className="bg-[#0a0a0a]/40 rounded-xl md:rounded-[2rem] border border-white/5 overflow-hidden backdrop-blur-none shadow-2xl">
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
@@ -841,6 +845,7 @@ export function AdminContent() {
                         (activeTab === "serial" && m.type === "Serial") ||
                         (activeTab === "tv-shows" && m.type === "TV Show") ||
                         (activeTab === "mini-drama" && m.type === "Mini Drama") ||
+                        (activeTab === "web-series" && m.type === "Web Series") ||
                         (activeTab === "adult" && (m.type === "18+" || m.title.toLowerCase().includes("18+")))
                       );
                       const matchesSearch = m.title.toLowerCase().includes(searchQuery.toLowerCase());
@@ -1229,6 +1234,7 @@ export function AdminContent() {
                     <SelectItem value="Serial">Serial</SelectItem>
                     <SelectItem value="TV Show">TV Show</SelectItem>
                     <SelectItem value="Mini Drama">Mini Drama</SelectItem>
+                    <SelectItem value="Web Series">Web Series</SelectItem>
                     <SelectItem value="18+">18+</SelectItem>
                   </SelectContent>
                 </Select>
@@ -1377,7 +1383,7 @@ export function AdminContent() {
               </div>
             </div>
 
-            {(["Movie", "Series", "Mini Drama", "Anime", "Serial", "TV Show", "18+"].includes(movieDialog.draft.type)) && (
+            {(["Movie", "Series", "Mini Drama", "Web Series", "Anime", "Serial", "TV Show", "18+"].includes(movieDialog.draft.type)) && (
               <div className="space-y-4 pt-4 border-t border-white/10">
                 <div className="flex items-center justify-between gap-3">
                   <div>

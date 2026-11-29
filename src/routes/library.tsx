@@ -28,6 +28,7 @@ const CATEGORIES: { label: string; type: ContentType | null }[] = [
   { label: "Serial", type: "Serial" },
   { label: "TV Show", type: "TV Show" },
   { label: "Mini Drama", type: "Mini Drama" },
+  { label: "Web Series", type: "Web Series" },
   { label: "18+", type: "18+" },
 ];
 
@@ -45,7 +46,7 @@ function LibraryPage() {
       // crowd the others out of a shared result window, then merge.
       const types: ContentType[] = category
         ? [category]
-        : ["Movie", "Series", "Anime", "Serial", "TV Show", "Mini Drama"];
+        : ["Movie", "Series", "Anime", "Serial", "TV Show", "Mini Drama", "Web Series"];
       const lists = await Promise.all(
         types.map((type) => fetchMovies({ type, onlyPublished: true, limitCount: 300 })),
       );
