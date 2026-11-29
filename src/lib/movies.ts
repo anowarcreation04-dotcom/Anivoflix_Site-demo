@@ -18,7 +18,7 @@ import {
 } from "firebase/firestore";
 import { db } from "./firebase";
 
-export type ContentType = "Movie" | "Series" | "Anime" | "TV Show" | "Mini Drama" | "Cartoon" | "Serial" | "18+";
+export type ContentType = "Movie" | "Series" | "Anime" | "TV Show" | "Mini Drama" | "Web Series" | "Cartoon" | "Serial" | "18+";
 
 export type Movie = {
   id: string;
