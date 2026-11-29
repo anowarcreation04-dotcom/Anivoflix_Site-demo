@@ -18,7 +18,7 @@ export const MovieCard = memo(function MovieCard({ movie, preferredLanguage }: {
   const languageLabel = language.toLowerCase() === "english" ? "ENG" : language;
   // Same rule the 18+ page uses: type "18+" OR the title contains "18+".
   const isAdult = movie.type === "18+" || (movie.title || "").toLowerCase().includes("18+");
-  const season = movie.season || ((movie.type === "Series" || movie.type === "Mini Drama") ? "S01" : "");
+  const season = movie.season || ((movie.type === "Series" || movie.type === "Mini Drama" || movie.type === "Web Series") ? "S01" : "");
 
   return (
     <a

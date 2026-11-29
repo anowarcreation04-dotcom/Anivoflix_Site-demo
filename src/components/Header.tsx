@@ -110,7 +110,7 @@ export function Header() {
 
   const TELEGRAM_URL = "https://t.me/addlist/U6W7xf_GYgMyMThl";
 
-  const navItems: Array<{ to: "/" | "/movies" | "/series" | "/anime" | "/tv-shows" | "/mini-drama" | "/serial" | "/adult" | "/library"; label: string; icon: typeof Home; exact?: boolean }> = [
+  const navItems: Array<{ to: "/" | "/movies" | "/series" | "/anime" | "/tv-shows" | "/mini-drama" | "/web-series" | "/serial" | "/adult" | "/library"; label: string; icon: typeof Home; exact?: boolean }> = [
     { to: "/", label: "Home", icon: Home, exact: true },
     { to: "/movies", label: "Movies", icon: Film },
     { to: "/series", label: "Series", icon: Tv },
@@ -118,6 +118,7 @@ export function Header() {
     { to: "/serial", label: "Serial", icon: Tv },
     { to: "/tv-shows", label: "TV Shows", icon: Tv },
     { to: "/mini-drama", label: "Mini Drama", icon: Tv },
+    { to: "/web-series", label: "Web Series", icon: Tv },
     { to: "/adult", label: "18+", icon: Tv },
     { to: "/library", label: "Library", icon: LayoutGrid },
   ];
