@@ -270,7 +270,7 @@ export function MoviePage() {
   // gets the Season/Episode buttons as soon as the admin has added at least one
   // season with a link; a Movie without seasons keeps the normal single player.
   const isEpisodeContent =
-    ["Series", "Mini Drama", "Anime", "Serial", "TV Show", "18+"].includes(movie?.type) ||
+    ["Series", "Mini Drama", "Web Series", "Anime", "Serial", "TV Show", "18+"].includes(movie?.type) ||
     seasons.length > 0;
   // On a Movie post the "episode" buttons are quality options (480p, 720p, 1080p...),
   // so the wording says "Quality" instead of "Episode".
@@ -921,7 +921,7 @@ function Player({
   
   // Use episode URL if it's a series type and we have episodes
   const isSeries = episodes.length > 0 || Boolean(
-    movie?.type && ["Series", "Mini Drama", "Anime", "Serial", "TV Show", "18+"].includes(movie.type)
+    movie?.type && ["Series", "Mini Drama", "Web Series", "Anime", "Serial", "TV Show", "18+"].includes(movie.type)
   );
   const episode = episodes[currentEpisode];
   const rawSrc = isSeries
