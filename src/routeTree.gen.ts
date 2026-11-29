@@ -10,6 +10,7 @@
 // NOTE: Manually regenerated after removing Supabase auth (auth/account/watchlist/library) and TMDB routes.
 // Run `npm run dev` or `npm run build` once to let TanStack Router regenerate this file automatically.
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as WebSeriesRouteImport } from './routes/web-series'
 import { Route as TvShowsRouteImport } from './routes/tv-shows'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SeriesRouteImport } from './routes/series'
@@ -26,6 +27,11 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as MovieIdRouteImport } from './routes/movie.$id'
 import { Route as IdRouteImport } from './routes/$id'
 
+const WebSeriesRoute = WebSeriesRouteImport.update({
+  id: '/web-series',
+  path: '/web-series',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TvShowsRoute = TvShowsRouteImport.update({
   id: '/tv-shows',
   path: '/tv-shows',
@@ -116,6 +122,7 @@ export interface FileRoutesByFullPath {
   '/series': typeof SeriesRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/tv-shows': typeof TvShowsRoute
+  '/web-series': typeof WebSeriesRoute
   '/movie/$id': typeof MovieIdRoute
   '/$id': typeof IdRoute
 }
@@ -133,6 +140,7 @@ export interface FileRoutesByTo {
   '/series': typeof SeriesRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/tv-shows': typeof TvShowsRoute
+  '/web-series': typeof WebSeriesRoute
   '/movie/$id': typeof MovieIdRoute
   '/$id': typeof IdRoute
 }
@@ -151,6 +159,7 @@ export interface FileRoutesById {
   '/series': typeof SeriesRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/tv-shows': typeof TvShowsRoute
+  '/web-series': typeof WebSeriesRoute
   '/movie/$id': typeof MovieIdRoute
   '/$id': typeof IdRoute
 }
@@ -170,6 +179,7 @@ export interface FileRouteTypes {
     | '/series'
     | '/sitemap.xml'
     | '/tv-shows'
+    | '/web-series'
     | '/movie/$id'
     | '/$id'
   fileRoutesByTo: FileRoutesByTo
@@ -187,6 +197,7 @@ export interface FileRouteTypes {
     | '/series'
     | '/sitemap.xml'
     | '/tv-shows'
+    | '/web-series'
     | '/movie/$id'
     | '/$id'
   id:
@@ -204,6 +215,7 @@ export interface FileRouteTypes {
     | '/series'
     | '/sitemap.xml'
     | '/tv-shows'
+    | '/web-series'
     | '/movie/$id'
     | '/$id'
   fileRoutesById: FileRoutesById
@@ -222,6 +234,7 @@ export interface RootRouteChildren {
   SeriesRoute: typeof SeriesRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TvShowsRoute: typeof TvShowsRoute
+  WebSeriesRoute: typeof WebSeriesRoute
   MovieIdRoute: typeof MovieIdRoute
   IdRoute: typeof IdRoute
 }
@@ -233,6 +246,13 @@ declare module '@tanstack/react-router' {
       path: '/tv-shows'
       fullPath: '/tv-shows'
       preLoaderRoute: typeof TvShowsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/web-series': {
+      id: '/web-series'
+      path: '/web-series'
+      fullPath: '/web-series'
+      preLoaderRoute: typeof WebSeriesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sitemap.xml': {
@@ -350,6 +370,7 @@ const rootRouteChildren: RootRouteChildren = {
   SeriesRoute: SeriesRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TvShowsRoute: TvShowsRoute,
+  WebSeriesRoute: WebSeriesRoute,
   MovieIdRoute: MovieIdRoute,
   IdRoute: IdRoute,
 }
