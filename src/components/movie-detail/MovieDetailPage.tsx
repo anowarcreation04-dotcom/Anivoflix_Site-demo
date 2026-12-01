@@ -525,9 +525,8 @@ export function MoviePage() {
   }
 
   const bg = movie.backdrop_url ?? movie.poster_url ?? "";
-  const genreLabel = (movie as any).genre as string | undefined;
   const seasonCount = seasons.length;
-  const chipBase = "inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/[0.07] px-2.5 py-1 text-[12px] font-medium text-white/85";
+  const chipBase = "inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/[0.07] px-2 py-0.5 text-[10px] font-medium text-white/85";
 
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-white pb-4">
@@ -608,7 +607,7 @@ export function MoviePage() {
         ) : (
           <>
             {/* Details card */}
-            <section className="mt-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3">
+            <section className="mt-3">
               <div className="flex gap-3">
                 <div className="w-[84px] sm:w-28 shrink-0 aspect-[2/3] rounded-xl overflow-hidden bg-white/5 ring-1 ring-white/15">
                   {movie.poster_url ? (
@@ -618,7 +617,7 @@ export function MoviePage() {
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <h1 className="text-lg sm:text-2xl font-bold leading-tight break-words">{movie.title}</h1>
+                  <h1 className="text-base sm:text-xl font-bold leading-tight break-words">{movie.title}</h1>
                   {(movie.rating != null || movie.year) && (
                     <div className="mt-1.5 flex items-center gap-2 text-[13px]">
                       {movie.rating != null && (
@@ -631,22 +630,21 @@ export function MoviePage() {
                     </div>
                   )}
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    {genreLabel && <span className={cn(chipBase, "uppercase tracking-wide text-[11px]")}>{genreLabel}</span>}
                     {movie.languages && movie.languages.map((lang: string) => (
                       <span
                         key={lang}
-                        className="inline-flex items-center gap-1 rounded-full border border-purple-300/45 bg-purple-500/20 px-2.5 py-1 text-[12px] font-medium text-purple-100"
+                        className="inline-flex items-center gap-1 rounded-full border border-purple-300/45 bg-purple-500/20 px-2 py-0.5 text-[10px] font-medium text-purple-100"
                       >
-                        <Volume2 className="w-3.5 h-3.5" /> {lang}
+                        <Volume2 className="w-3 h-3" /> {lang}
                       </span>
                     ))}
                     {movie.duration_minutes && (
-                      <span className={chipBase}><Clock className="w-3.5 h-3.5" /> {formatRuntime(movie.duration_minutes)}</span>
+                      <span className={chipBase}><Clock className="w-3 h-3" /> {formatRuntime(movie.duration_minutes)}</span>
                     )}
                     {seasonCount > 0 ? (
-                      <span className={chipBase}><Layers className="w-3.5 h-3.5" /> {seasonCount} Season(s)</span>
+                      <span className={chipBase}><Layers className="w-3 h-3" /> {seasonCount} Season(s)</span>
                     ) : (movie as any).season ? (
-                      <span className={cn(chipBase, "uppercase")}><Layers className="w-3.5 h-3.5" /> {(movie as any).season}</span>
+                      <span className={cn(chipBase, "uppercase")}><Layers className="w-3 h-3" /> {(movie as any).season}</span>
                     ) : null}
                   </div>
                 </div>
