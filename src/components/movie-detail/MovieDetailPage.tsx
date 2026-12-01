@@ -530,7 +530,21 @@ export function MoviePage() {
     return (
       <div className="min-h-screen bg-[#0a0a0a] text-white">
         <Header />
-        <div className="w-full aspect-video max-h-[80vh] bg-white/5" />
+        <div className="w-full aspect-video max-h-[80vh] bg-white/5 flex flex-col items-center justify-center gap-3">
+          <div className="relative h-12 w-12" role="status" aria-label="Loading">
+            <span className="absolute inset-0 rounded-full border-[3px] border-white/10" />
+            <span className="absolute inset-0 rounded-full border-[3px] border-transparent border-t-fuchsia-500 border-r-violet-500 animate-spin" />
+          </div>
+          <div className="text-center">
+            <p
+              style={{ fontFamily: "'Hind Siliguri', 'Noto Sans Bengali', sans-serif" }}
+              className="text-[16px] font-bold text-white"
+            >
+              লোডিং হচ্ছে
+            </p>
+            <p className="mt-0.5 text-[12px] font-medium tracking-wide text-white/55 animate-pulse">Loading...</p>
+          </div>
+        </div>
       </div>
     );
   }
