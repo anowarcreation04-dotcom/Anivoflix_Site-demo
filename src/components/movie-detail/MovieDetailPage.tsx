@@ -4,13 +4,14 @@ import { fetchPlayerSandbox } from "@/lib/notices";
 import { useParams, useRouter, useLoaderData } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { Star, Bookmark, BookmarkCheck, RotateCcw, Share2, Play, Download, ArrowLeft, Server, Smartphone, Minimize, MessageCircle } from "lucide-react";
+import { Star, Play, Download, ArrowLeft, Server, Smartphone, Minimize, Volume2, Clock, Layers } from "lucide-react";
 import { Header } from "@/components/Header";
 import { MovieCard } from "@/components/MovieCard";
 import { fetchMovie, fetchMovies, incrementMovieView, subscribeToMovie } from "@/lib/movies";
 import { addToContinueWatching, CONTINUE_WATCHING_DELAY_MS } from "@/lib/continueWatching";
 import type { Movie } from "@/lib/movies";
 import { db } from "@/lib/firebase";
+import { getCommentsServices, isCommentsConfigured } from "@/lib/commentsFirebase";
 import { getDirectLinkUrls, runGatedClick, DEFAULT_DIRECT_LINK_PLAYER, DEFAULT_DIRECT_LINK_DOWNLOAD } from "@/lib/adGate";
 import { 
   collection, 
@@ -21,6 +22,7 @@ import {
   query,
   where,
   orderBy,
+  getCountFromServer,
   serverTimestamp
 } from "firebase/firestore";
 import { toast } from "sonner";
@@ -156,10 +158,13 @@ export function MoviePage() {
   const initialViewState = readViewState();
 
   const [playing, setPlaying] = useState(false);
-  const [episodeAction, setEpisodeAction] = useState<"play" | "download" | null>(initialViewState.episodeAction);
+  // The visitor's own Play/Download choice. When it is null the page picks one
+  // itself (Play when there is something to play, otherwise Download).
+  const [actionOverride, setActionOverride] = useState<"play" | "download" | null>(initialViewState.episodeAction);
+  const setEpisodeAction = setActionOverride;
   // When true, the episode buttons are hidden and the comment section is shown.
   const [showComments, setShowComments] = useState(false);
-  useEffect(() => { setShowComments(false); }, [episodeAction]);
+  useEffect(() => { setShowComments(false); }, [actionOverride]);
   const [serverChoice, setServerChoice] = useState<"main" | null>(initialViewState.serverChoice);
   const [directLinks, setDirectLinks] = useState<{ player: string | null; download: string | null }>({
     player: DEFAULT_DIRECT_LINK_PLAYER,
@@ -184,13 +189,13 @@ export function MoviePage() {
     try {
       window.sessionStorage.setItem(
         viewStateKey,
-        JSON.stringify({ episodeAction, serverChoice, selectedEpisode })
+        JSON.stringify({ episodeAction: actionOverride, serverChoice, selectedEpisode })
       );
     } catch {
       // Ignore storage failures (e.g. private browsing quota) — this is a
       // convenience restore, not required for the ad gate itself to work.
     }
-  }, [episodeAction, serverChoice, selectedEpisode, viewStateKey]);
+  }, [actionOverride, serverChoice, selectedEpisode, viewStateKey]);
 
   const playerRef = useRef<HTMLDivElement>(null);
 
@@ -217,15 +222,6 @@ export function MoviePage() {
     });
   }, [id, queryClient]);
 
-  const { data: inList, refetch } = useQuery({
-    queryKey: ["watchlist", id, user?.id],
-    queryFn: async () => {
-      if (!user) return false;
-      const snap = await getDoc(doc(db, `users/${user.id}/watchlist`, id));
-      return snap.exists();
-    },
-    enabled: !!user,
-  });
   const { data: progress } = useQuery({
     queryKey: ["progress", id, user?.id],
     queryFn: async () => {
@@ -238,6 +234,20 @@ export function MoviePage() {
     refetchOnReconnect: false,
     staleTime: 300_000,
     gcTime: 600_000,
+  });
+
+  // Number of top-level comments, shown on the Comments tab.
+  const { data: commentCount } = useQuery({
+    queryKey: ["comment-count", id],
+    enabled: Boolean(id) && isCommentsConfigured,
+    queryFn: async () => {
+      const services = getCommentsServices();
+      if (!services) return 0;
+      const snap = await getCountFromServer(collection(services.db, `posts/${id}/comments`));
+      return snap.data().count;
+    },
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
   });
 
 
@@ -310,6 +320,21 @@ export function MoviePage() {
   // actually exists, per episode/movie.
   const canDownload = Boolean((movie as any)?.download_url) || (isEpisodeContent && hasEpisodeDownloadLink);
 
+  // Which list the episode buttons show: Play (default) or Download. With no
+  // playable link the page opens straight in Download mode.
+  const defaultAction: "play" | "download" | null = canPlay ? "play" : canDownload ? "download" : null;
+  const overrideValid = actionOverride === "play" ? canPlay : actionOverride === "download" ? canDownload : false;
+  const episodeAction: "play" | "download" | null = overrideValid ? actionOverride : defaultAction;
+
+  // The floating download button:
+  //  "toggle" -> episode posts with both Play and Download links: switches the
+  //              list between Play and Download.
+  //  "direct" -> opens the download link (through the ad step) right away.
+  //  null     -> hidden (no download link, or the page is already in Download mode).
+  const hasMovieDownload = Boolean((movie as any)?.download_url);
+  const fabMode: "toggle" | "direct" | null =
+    isEpisodeContent && hasEpisodeDownloadLink ? (canPlay ? "toggle" : null) : hasMovieDownload ? "direct" : null;
+
   const savedPos = progress?.position_seconds ?? 0;
   const savedDur = progress?.duration_seconds ?? 0;
   const hasResume = savedPos > 5 && (savedDur === 0 || savedPos < savedDur - 15);
@@ -368,13 +393,14 @@ export function MoviePage() {
     setEpisodeAction("play");
   };
 
-  const chooseAction = (action: "play" | "download") => {
+  // Switch the episode list between Play and Download. No scrolling, so the
+  // visitor stays where the episode buttons are.
+  const switchMode = (action: "play" | "download") => {
     setPlaying(false);
-    setEpisodeAction(action);
+    setActionOverride(action);
     setServerChoice(null);
     setSelectedEpisode(0);
     setEpPage(0);
-    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
   };
 
   // Which server option(s) actually have a usable link for the action the
@@ -404,27 +430,6 @@ export function MoviePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [episodeAction, serverChoice, canUseMainServer]);
 
-  const handlePlayClick = () => chooseAction("play");
-
-  const backToDetails = () => {
-    setPlaying(false);
-    setEpisodeAction(null);
-    setServerChoice(null);
-    setSelectedEpisode(0);
-    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
-  };
-
-  const handleDownloadClick = () => {
-    if (isEpisodeContent && episodeList.length > 0) {
-      chooseAction("download");
-      return;
-    }
-    if ((movie as any)?.download_url) {
-      chooseAction("download");
-      return;
-    }
-  };
-
   const handleServerChoice = (server: "main") => {
     if (!episodeAction) return;
     setServerChoice(server);
@@ -442,17 +447,11 @@ export function MoviePage() {
   };
 
   // Starts one episode for real (this is where the Direct Link ad gate sits).
-  const playEpisode = (episodeIndex: number) => {
-    const ep = displayEpisodeList[episodeIndex];
-    if (!ep) return;
-    const url = extractEmbedSrc(ep.url);
-    if (!url) return;
-
-    const originalIndex = episodeList.findIndex((item: any) => item.id === ep.id);
-    const buttonKeySuffix = ep.id || `${episodeIndex}`;
-    const targetIndex = originalIndex >= 0 ? originalIndex : episodeIndex;
-    setSelectedEpisode(targetIndex);
-    runGatedClick(`player-${id}-${buttonKeySuffix}`, directLinks.player, () => startPlaying(targetIndex));
+  const playEpisodeAt = (originalIndex: number) => {
+    const ep = episodeList[originalIndex];
+    if (!ep || !extractEmbedSrc(ep.url)) return;
+    setSelectedEpisode(originalIndex);
+    runGatedClick(`player-${id}-${ep.id || originalIndex}`, directLinks.player, () => startPlaying(originalIndex));
   };
 
   const handleEpisodeClick = (episodeIndex: number) => {
@@ -468,8 +467,8 @@ export function MoviePage() {
     if (episodeAction === "play") {
       // Tapping the episode that is already playing changes nothing.
       if (playing && targetIndex === selectedEpisode) return;
-      // Every episode now opens with the same thumbnail + big Play button as
-      // the first one. The video only starts when that Play button is tapped.
+      // Every episode opens with the same thumbnail + big Play button. The
+      // video only starts when that Play button is tapped.
       setSelectedEpisode(targetIndex);
       setPlaying(false);
     } else {
@@ -480,43 +479,32 @@ export function MoviePage() {
     }
   };
 
+  // Big Play button on the thumbnail.
   const handleBigPlay = () => {
     if (isEpisodeContent && episodeList.length > 0) {
-      // Play the episode that is currently selected (not always episode 1).
-      const selectedId = episodeList[selectedEpisode]?.id;
-      const idx = displayEpisodeList.findIndex((item: any) => item.id === selectedId);
-      playEpisode(idx >= 0 ? idx : 0);
-    } else {
-      handleServerChoice("main");
+      // Play the selected episode; if it has no play link, the first one that does.
+      let idx = selectedEpisode;
+      if (!extractEmbedSrc(episodeList[idx]?.url)) {
+        idx = episodeList.findIndex((ep: any) => !!extractEmbedSrc(ep.url));
+      }
+      if (idx >= 0) playEpisodeAt(idx);
+      return;
     }
+    runGatedClick(`player-${id}`, directLinks.player, () => startPlaying(0));
   };
 
-  const toggleWatchlist = async () => {
-    if (!user) return;
-    const ref = doc(db, `users/${user.id}/watchlist`, id);
-    if (inList) {
-      // Logic for delete not yet fully implemented via helper but setDoc empty or actual deleteDoc
-      toast.success("Removed from library");
-    } else {
-      await setDoc(ref, { movie_id: id, added_at: new Date().toISOString() });
-      toast.success("Added to library");
+  // Floating download button.
+  const handleFabClick = () => {
+    if (fabMode === "toggle") {
+      switchMode(episodeAction === "download" ? "play" : "download");
+      return;
     }
-    refetch();
-  };
-
-
-  const share = async () => {
-    const url = window.location.href;
-    try {
-      if (navigator.share) await navigator.share({ title: movie?.title, url });
-      else { await navigator.clipboard.writeText(url); toast.success("Link copied"); }
-    } catch { /* user cancelled */ }
-  };
-
-  const download = () => {
-    if (!movie?.download_url) return;
-    window.open(movie.download_url, "_blank", "noopener,noreferrer");
-    toast.success("Opening download link…");
+    if (fabMode === "direct") {
+      const downloadUrl = (movie as any).download_url;
+      runGatedClick(`download-${id}`, directLinks.download, () =>
+        window.open(downloadUrl, "_blank", "noopener,noreferrer")
+      );
+    }
   };
 
   if (isLoading) {
@@ -537,300 +525,226 @@ export function MoviePage() {
   }
 
   const bg = movie.backdrop_url ?? movie.poster_url ?? "";
+  const genreLabel = (movie as any).genre as string | undefined;
+  const seasonCount = seasons.length;
+  const chipBase = "inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/[0.07] px-2.5 py-1 text-[12px] font-medium text-white/85";
 
   return (
-    <div className="min-h-screen bg-[#0a0a0a] text-white">
+    <div className="min-h-screen bg-[#0a0a0a] text-white pb-4">
       <Header />
 
-      {/* HERO: big poster + info + Play / Download */}
-      {!episodeAction && (
-      <section className="relative">
-        {bg && (
-          <div className="absolute inset-0 -z-0 overflow-hidden">
-            <img src={bg} alt="" className="w-full h-full object-cover opacity-40 blur-2xl scale-110" />
-            <div className="absolute inset-0 bg-gradient-to-b from-[#0a0a0a]/60 via-[#0a0a0a]/85 to-[#0a0a0a]" />
+      {/* TOP: thumbnail with the big Play button, replaced by the player once playing */}
+      <div ref={playerRef} className="w-full max-w-5xl mx-auto bg-black">
+        {playing ? (
+          <div className="w-full overflow-hidden bg-black">
+            <Player
+              key={`${id}-${selectedSeasonId || "main"}-${selectedEpisode}`}
+              movieId={id}
+              movieData={movie}
+              episodeList={episodeList}
+              userId={user?.id}
+              startAt={hasResume && selectedEpisode === 0 ? savedPos : 0}
+              posterUrl={movie.backdrop_url ?? movie.poster_url ?? undefined}
+              initialEpisode={selectedEpisode}
+            />
           </div>
-        )}
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 pt-6 pb-10">
-          <button
-            onClick={() => router.history.back()}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/70 hover:text-pink-300 transition mb-4"
-          >
-            <ArrowLeft className="w-4 h-4" /> Back
-          </button>
-          <div className="grid gap-6 sm:gap-8 md:grid-cols-[minmax(0,220px)_1fr] lg:grid-cols-[minmax(0,280px)_1fr] items-start">
-            {/* Poster */}
-            <div className="mx-auto w-40 sm:w-52 md:w-full">
-              <div className="relative aspect-[2/3] rounded-2xl overflow-hidden ring-1 ring-white/15 shadow-[0_25px_60px_-15px_rgba(34,211,238,0.35)] bg-white/5">
-                {movie.poster_url ? (
-                  <img src={movie.poster_url} alt={movie.title} className="w-full h-full object-cover" />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center text-white/40">No poster</div>
-                )}
-              </div>
-            </div>
-
-            {/* Info */}
-            <div className="min-w-0">
-              <h1
-                className="text-3xl sm:text-5xl md:text-6xl font-black leading-[0.95] tracking-tight text-transparent bg-clip-text bg-gradient-to-br from-white via-cyan-100 to-purple-200 drop-shadow-[0_2px_20px_rgba(168,85,247,0.3)]"
-              >
-                {movie.title}
-              </h1>
-
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                {movie.rating != null && (
-                  <span className="px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wider bg-pink-400/15 text-cyan-200 border border-pink-300/40 flex items-center gap-1">
-                    <Star className="w-3 h-3 fill-current" /> {movie.rating.toFixed(1)}
-                  </span>
-                )}
-                {movie.year && (
-                  <span className="px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wider border border-purple-400/40 text-purple-200 bg-purple-500/10">
-                    {movie.year}
-                  </span>
-                )}
-                {movie.duration_minutes && (
-                  <span className="px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wider border border-white/15 text-white/80 bg-white/5">
-                    {formatRuntime(movie.duration_minutes)}
-                  </span>
-                )}
-                {(movie as any).season && (
-                  <span className="px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wider border border-cyan-300/40 text-cyan-200 bg-cyan-400/10 uppercase">
-                    {(movie as any).season}
-                  </span>
-                )}
-                {movie.languages && movie.languages.length > 0 && (
-                  <span className="px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wider border border-white/15 text-white/80 bg-white/5 uppercase">
-                    {movie.languages.join(" / ")}
-                  </span>
-                )}
-              </div>
-
-              <DescriptionBox text={movie.description ?? ""} />
-
-              {/* Primary CTAs */}
-              <div className="mt-6 flex flex-wrap gap-3">
-                {canPlay && (
-                  <button
-                    onClick={handlePlayClick}
-                    className="group relative overflow-hidden inline-flex items-center gap-2 px-6 py-3 rounded-xl font-bold text-sm uppercase tracking-wider text-white bg-gradient-to-r from-violet-500 via-fuchsia-500 to-pink-500 shadow-[0_10px_30px_-8px_rgba(34,211,238,0.6)] hover:shadow-[0_15px_40px_-8px_rgba(168,85,247,0.7)] active:scale-95 transition-all"
-                  >
-                    <Play className="w-5 h-5 fill-current relative z-10" />
-                    <span className="relative z-10">{hasResume ? "Resume" : "Play"}</span>
-                  </button>
-                )}
-                {canDownload && (
-                  <button
-                    type="button"
-                    onClick={handleDownloadClick}
-                    className="inline-flex items-center gap-2 px-5 py-3 rounded-xl font-bold text-sm uppercase tracking-wider text-white bg-white/10 backdrop-blur-none border border-white/20 hover:border-pink-300/60 hover:bg-pink-400/10 hover:text-cyan-200 active:scale-95 transition-all"
-                  >
-                    <Download className="w-5 h-5" /> Download
-                  </button>
-                )}
-                {hasResume && (
-                  <button
-                    onClick={() => { setPlaying(false); setTimeout(startPlaying, 20); }}
-                    className="inline-flex items-center gap-2 px-4 py-3 rounded-xl text-xs font-bold uppercase tracking-wider border border-white/15 bg-white/5 text-white/80 hover:text-white transition"
-                  >
-                    <RotateCcw className="w-4 h-4" /> Restart
-                  </button>
-                )}
-              </div>
-
-
-
-              {hasResume && savedDur > 0 && (
-                <p className="mt-3 text-xs text-white/50">
-                  You left off at {formatTime(savedPos)} / {formatTime(savedDur)}
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
-      </section>
-      )}
-
-      {episodeAction && (
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-6">
-          <button
-            onClick={backToDetails}
-            className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-white/70 hover:text-pink-300 transition mb-3"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" /> Back
-          </button>
-
-          {episodeAction === "play" && (
-            <div ref={playerRef} className="-mx-4 w-[calc(100%+2rem)] sm:mx-0 sm:w-full">
-              {playing ? (
-                <div className="w-full overflow-hidden bg-black">
-                  <Player
-                    key={`${id}-${selectedSeasonId || "main"}-${selectedEpisode}`}
-                    movieId={id}
-                    movieData={movie}
-                    episodeList={episodeList}
-                    userId={user?.id}
-                    startAt={hasResume && selectedEpisode === 0 ? savedPos : 0}
-                    posterUrl={movie.backdrop_url ?? movie.poster_url ?? undefined}
-                    initialEpisode={selectedEpisode}
-                  />
-                </div>
-              ) : (
-                <div className="relative w-full aspect-video overflow-hidden bg-black">
-                  {bg && <img src={bg} alt="" className="absolute inset-0 w-full h-full object-cover opacity-50" />}
-                  <button
-                    type="button"
-                    onClick={handleBigPlay}
-                    aria-label="Play"
-                    className="absolute inset-0 flex items-center justify-center"
-                  >
-                    <span className="w-14 h-14 rounded-full bg-gradient-to-br from-violet-500 via-fuchsia-500 to-pink-500 text-white flex items-center justify-center shadow-[0_8px_30px_-6px_rgba(217,70,239,0.75)] ring-2 ring-white/20 active:scale-95 transition">
-                      <Play className="w-6 h-6 fill-current" />
-                    </span>
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-
-          <h1 className="mt-4 text-lg sm:text-3xl font-black tracking-tight">
-            {episodeAction === "download" && <span className="text-fuchsia-400">Download: </span>}
-            {movie.title}
-          </h1>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          {movie.rating != null && (
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider bg-pink-400/15 text-pink-200 border border-pink-300/40 flex items-center gap-1"><Star className="w-2.5 h-2.5 fill-current" /> {movie.rating.toFixed(1)}</span>
-          )}
-          {movie.year && <span className="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider border border-white/15 text-white/80 bg-white/5">{movie.year}</span>}
-          {movie.duration_minutes && <span className="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider border border-white/15 text-white/80 bg-white/5">{formatRuntime(movie.duration_minutes)}</span>}
-          {(movie as any).season && <span className="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider border border-white/15 text-white/80 bg-white/5 uppercase">{(movie as any).season}</span>}
-          {movie.languages && movie.languages.length > 0 && <span className="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider border border-white/15 text-white/80 bg-white/5 uppercase">{movie.languages.join(" / ")}</span>}
-        </div>
-              {episodeAction && !isEpisodeContent && !showComments && (
-                <div className="mt-4 rounded-xl border border-white/10 bg-white/[0.035] p-2.5 sm:p-3">
-                  <p className="text-[9px] font-black uppercase tracking-[0.18em] text-white/70 mb-2">{episodeAction === "play" ? "Play Server" : "Download Server"}</p>
-                  <div className="flex flex-wrap gap-2">
-                    {canUseMainServer && (
-                    <button
-                      type="button"
-                      onClick={() => handleServerChoice("main")}
-                      className={cn("inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[11px] font-bold transition-all", serverChoice === "main" ? "border-fuchsia-300/60 bg-gradient-to-r from-violet-500 via-fuchsia-500 to-pink-500 text-white shadow-[0_6px_16px_-6px_rgba(217,70,239,0.7)]" : "border-violet-400/25 bg-violet-500/10 text-violet-100 hover:border-fuchsia-400/60 hover:text-white")}
-                    >
-                      <Server className="w-3.5 h-3.5" /> Main Server
-                    </button>
-                    )}
-                  </div>
-                </div>
-              )}
-
-        </section>
-      )}
-
-      {episodeAction && isEpisodeContent && !showComments && (
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 py-3">
-          <div className="rounded-xl border border-white/10 bg-white/[0.035] p-2.5 sm:p-3">
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-[12px] font-bold text-white">
-                {isMovieQuality
-                  ? (episodeAction === "play" ? "Quality" : "Download Quality")
-                  : (episodeAction === "play" ? "Episodes" : "Download Episodes")}
-              </p>
-              {seasons.length > 1 ? (
-                <select
-                  value={selectedSeason?.id ?? ""}
-                  onChange={(e) => setSelectedSeasonId(e.target.value)}
-                  aria-label="Season"
-                  className="text-[10px] font-bold text-white bg-[#17171f] border border-white/15 rounded-md px-2 py-1 outline-none"
-                >
-                  {seasons.map((season: any, index: number) => (
-                    <option key={season.id || index} value={season.id}>
-                      {season.title || `Season ${season.season_number ?? index + 1}`}
-                    </option>
-                  ))}
-                </select>
-              ) : seasons.length === 1 ? (
-                <span className="text-[10px] font-bold text-white bg-[#17171f] border border-white/15 rounded-md px-2 py-1">
-                  {seasons[0].title || `Season ${seasons[0].season_number ?? 1}`}
-                </span>
-              ) : null}
-            </div>
-
-            <div className="mt-3 flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
-              {canUseMainServer && (
-                <button
-                  type="button"
-                  onClick={() => handleServerChoice("main")}
-                  className={cn("shrink-0 inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full border text-[11px] font-bold transition-all active:scale-95", serverChoice === "main" ? "bg-gradient-to-r from-violet-500 via-fuchsia-500 to-pink-500 border-transparent text-white shadow-[0_6px_16px_-6px_rgba(217,70,239,0.7)]" : "bg-violet-500/10 border-violet-400/25 text-violet-100 hover:bg-violet-500/20")}
-                >
-                  <Server className="w-3.5 h-3.5" /> Main Server
-                </button>
-              )}
-              {epPageCount > 1 && Array.from({ length: epPageCount }).map((_, i) => {
-                const from = i * EP_PAGE_SIZE + 1;
-                const to = Math.min((i + 1) * EP_PAGE_SIZE, displayEpisodeList.length);
-                return (
-                  <button
-                    key={i}
-                    type="button"
-                    onClick={() => setEpPage(i)}
-                    className={cn("shrink-0 inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full border text-[11px] font-bold transition-all active:scale-95", i === safeEpPage ? "bg-gradient-to-r from-violet-500 via-fuchsia-500 to-pink-500 border-transparent text-white" : "bg-violet-500/10 border-violet-400/25 text-violet-100 hover:bg-violet-500/20")}
-                  >
-                    {from}-{to}
-                  </button>
-                );
-              })}
-            </div>
-
-            {serverChoice && displayEpisodeList.length > 0 && (
-              <div className="mt-2 grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-12 gap-2">
-                {pageEpisodes.map((ep: any, pIdx: number) => {
-                  const idx = epPageStart + pIdx;
-                  const label = String(ep.episode_number ?? idx + 1);
-                  const active = episodeList.findIndex((item: any) => item.id === ep.id) === selectedEpisode;
-                  return (
-                    <button
-                      key={ep.id || idx}
-                      type="button"
-                      data-anivoflix-episode-button="true"
-                      onPointerDown={(event) => event.stopPropagation()}
-                      onClick={(event) => { event.stopPropagation(); handleEpisodeClick(idx); }}
-                      className={cn(
-                        "h-11 rounded-xl border text-[14px] font-bold transition-all duration-200 active:scale-95",
-                        active
-                          ? "border-transparent bg-gradient-to-br from-violet-500 via-fuchsia-500 to-pink-500 text-white shadow-[0_6px_16px_-6px_rgba(217,70,239,0.8)]"
-                          : "border-violet-400/20 bg-violet-500/10 text-violet-100 hover:bg-fuchsia-500/20 hover:border-fuchsia-400/40"
-                      )}
-                      title={ep.title || `${isMovieQuality ? "Quality" : "Episode"} ${label}`}
-                    >
-                      {label}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </section>
-      )}
-
-      {episodeAction && (
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 pb-5 flex justify-center">
-          {showComments ? (
-            <div className="w-full">
-              <CommentsSection movieId={id} onClose={() => setShowComments(false)} />
-            </div>
-          ) : (
+        ) : (
+          <div className="relative w-full aspect-video overflow-hidden bg-black">
+            {bg && <img src={bg} alt={movie.title} className="absolute inset-0 w-full h-full object-cover opacity-60" />}
+            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/30" />
             <button
               type="button"
-              onClick={() => setShowComments(true)}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm text-white bg-gradient-to-r from-violet-500 via-fuchsia-500 to-pink-500 shadow-[0_10px_30px_-12px_rgba(168,85,247,0.7)] active:scale-95 transition-all"
+              onClick={() => router.history.back()}
+              aria-label="Back"
+              className="absolute top-3 left-3 z-10 w-9 h-9 rounded-full bg-black/50 border border-white/15 flex items-center justify-center active:scale-95 transition"
             >
-              <MessageCircle className="w-4 h-4" /> Comment করুন
+              <ArrowLeft className="w-5 h-5" />
             </button>
-          )}
-        </div>
-      )}
+            {canPlay && (
+              <button
+                type="button"
+                onClick={handleBigPlay}
+                aria-label="Play"
+                className="absolute inset-0 flex items-center justify-center"
+              >
+                <span className="w-16 h-16 rounded-full bg-gradient-to-br from-violet-500 via-fuchsia-500 to-pink-500 text-white flex items-center justify-center shadow-[0_8px_30px_-6px_rgba(217,70,239,0.75)] ring-2 ring-white/25 active:scale-95 transition">
+                  <Play className="w-7 h-7 fill-current" />
+                </span>
+              </button>
+            )}
+          </div>
+        )}
+      </div>
 
-      {/* Related posts stay directly below the Player / Download controls. */}
+      <div className="max-w-5xl mx-auto px-4 sm:px-6">
+        {/* Tabs */}
+        <div className="flex gap-6 border-b border-white/10">
+          <button
+            type="button"
+            onClick={() => setShowComments(false)}
+            className={cn(
+              "pt-3 pb-2.5 text-sm font-semibold border-b-2 transition",
+              !showComments ? "text-fuchsia-300 border-fuchsia-500" : "text-white/45 border-transparent hover:text-white/70"
+            )}
+          >
+            Video
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowComments(true)}
+            className={cn(
+              "pt-3 pb-2.5 text-sm font-semibold border-b-2 transition",
+              showComments ? "text-fuchsia-300 border-fuchsia-500" : "text-white/45 border-transparent hover:text-white/70"
+            )}
+          >
+            Comments{commentCount != null && <span className="ml-1.5 text-fuchsia-400">{commentCount}</span>}
+          </button>
+        </div>
+
+        {showComments ? (
+          <div className="mt-4">
+            <CommentsSection movieId={id} onClose={() => setShowComments(false)} />
+          </div>
+        ) : (
+          <>
+            {/* Details card */}
+            <section className="mt-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3">
+              <div className="flex gap-3">
+                <div className="w-[84px] sm:w-28 shrink-0 aspect-[2/3] rounded-xl overflow-hidden bg-white/5 ring-1 ring-white/15">
+                  {movie.poster_url ? (
+                    <img src={movie.poster_url} alt={movie.title} className="w-full h-full object-cover" />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-[10px] text-white/40">No poster</div>
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h1 className="text-lg sm:text-2xl font-bold leading-tight break-words">{movie.title}</h1>
+                  {(movie.rating != null || movie.year) && (
+                    <div className="mt-1.5 flex items-center gap-2 text-[13px]">
+                      {movie.rating != null && (
+                        <span className="inline-flex items-center gap-1 font-bold text-yellow-400">
+                          <Star className="w-3.5 h-3.5 fill-current" /> {movie.rating.toFixed(1)}
+                        </span>
+                      )}
+                      {movie.rating != null && movie.year && <span className="text-white/30">|</span>}
+                      {movie.year && <span className="text-white/60">{movie.year}</span>}
+                    </div>
+                  )}
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {genreLabel && <span className={cn(chipBase, "uppercase tracking-wide text-[11px]")}>{genreLabel}</span>}
+                    {movie.languages && movie.languages.map((lang: string) => (
+                      <span
+                        key={lang}
+                        className="inline-flex items-center gap-1 rounded-full border border-purple-300/45 bg-purple-500/20 px-2.5 py-1 text-[12px] font-medium text-purple-100"
+                      >
+                        <Volume2 className="w-3.5 h-3.5" /> {lang}
+                      </span>
+                    ))}
+                    {movie.duration_minutes && (
+                      <span className={chipBase}><Clock className="w-3.5 h-3.5" /> {formatRuntime(movie.duration_minutes)}</span>
+                    )}
+                    {seasonCount > 0 ? (
+                      <span className={chipBase}><Layers className="w-3.5 h-3.5" /> {seasonCount} Season(s)</span>
+                    ) : (movie as any).season ? (
+                      <span className={cn(chipBase, "uppercase")}><Layers className="w-3.5 h-3.5" /> {(movie as any).season}</span>
+                    ) : null}
+                  </div>
+                </div>
+              </div>
+              <DescriptionBox inline text={movie.description ?? ""} />
+            </section>
+
+            {/* Episodes / Download episodes (no box, full width) */}
+            {isEpisodeContent && episodeAction && (
+              <section className="mt-4">
+                <div>
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-[12px] font-bold text-white">
+                      {isMovieQuality
+                        ? (episodeAction === "play" ? "Quality" : "Download Quality")
+                        : (episodeAction === "play" ? "Episodes" : "Download Episodes")}
+                    </p>
+                    {seasons.length > 1 ? (
+                      <select
+                        value={selectedSeason?.id ?? ""}
+                        onChange={(e) => setSelectedSeasonId(e.target.value)}
+                        aria-label="Season"
+                        className="text-[10px] font-bold text-white bg-[#17171f] border border-white/15 rounded-md px-2 py-1 outline-none"
+                      >
+                        {seasons.map((season: any, index: number) => (
+                          <option key={season.id || index} value={season.id}>
+                            {season.title || `Season ${season.season_number ?? index + 1}`}
+                          </option>
+                        ))}
+                      </select>
+                    ) : seasons.length === 1 ? (
+                      <span className="text-[10px] font-bold text-white bg-[#17171f] border border-white/15 rounded-md px-2 py-1">
+                        {seasons[0].title || `Season ${seasons[0].season_number ?? 1}`}
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <div className="mt-3 flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
+                    {canUseMainServer && (
+                      <button
+                        type="button"
+                        onClick={() => handleServerChoice("main")}
+                        className={cn("shrink-0 inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full border text-[11px] font-bold transition-all active:scale-95", serverChoice === "main" ? "bg-gradient-to-r from-violet-500 via-fuchsia-500 to-pink-500 border-transparent text-white shadow-[0_6px_16px_-6px_rgba(217,70,239,0.7)]" : "bg-violet-500/10 border-violet-400/25 text-violet-100 hover:bg-violet-500/20")}
+                      >
+                        <Server className="w-3.5 h-3.5" /> Main Server
+                      </button>
+                    )}
+                    {epPageCount > 1 && Array.from({ length: epPageCount }).map((_, i) => {
+                      const from = i * EP_PAGE_SIZE + 1;
+                      const to = Math.min((i + 1) * EP_PAGE_SIZE, displayEpisodeList.length);
+                      return (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={() => setEpPage(i)}
+                          className={cn("shrink-0 inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full border text-[11px] font-bold transition-all active:scale-95", i === safeEpPage ? "bg-gradient-to-r from-violet-500 via-fuchsia-500 to-pink-500 border-transparent text-white" : "bg-violet-500/10 border-violet-400/25 text-violet-100 hover:bg-violet-500/20")}
+                        >
+                          {from}-{to}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {serverChoice && displayEpisodeList.length > 0 && (
+                    <div className="mt-2 grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-12 gap-2">
+                      {pageEpisodes.map((ep: any, pIdx: number) => {
+                        const idx = epPageStart + pIdx;
+                        const label = String(ep.episode_number ?? idx + 1);
+                        const active = episodeList.findIndex((item: any) => item.id === ep.id) === selectedEpisode;
+                        return (
+                          <button
+                            key={ep.id || idx}
+                            type="button"
+                            data-anivoflix-episode-button="true"
+                            onPointerDown={(event) => event.stopPropagation()}
+                            onClick={(event) => { event.stopPropagation(); handleEpisodeClick(idx); }}
+                            className={cn(
+                              "h-11 rounded-xl border text-[14px] font-bold transition-all duration-200 active:scale-95",
+                              active
+                                ? "border-transparent bg-gradient-to-br from-violet-500 via-fuchsia-500 to-pink-500 text-white shadow-[0_6px_16px_-6px_rgba(217,70,239,0.8)]"
+                                : "border-violet-400/20 bg-violet-500/10 text-violet-100 hover:bg-fuchsia-500/20 hover:border-fuchsia-400/40"
+                            )}
+                            title={ep.title || `${isMovieQuality ? "Quality" : "Episode"} ${label}`}
+                          >
+                            {label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </section>
+            )}
+          </>
+        )}
+      </div>
+
+      {/* Related posts */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 pb-8">
         {related.length > 0 && (
           <YouMayLike
@@ -839,6 +753,18 @@ export function MoviePage() {
           />
         )}
       </div>
+
+      {/* Floating download button */}
+      {fabMode && !showComments && (
+        <button
+          type="button"
+          onClick={handleFabClick}
+          aria-label={fabMode === "toggle" && episodeAction === "download" ? "Back to Play" : "Download"}
+          className="fixed right-4 bottom-[84px] md:bottom-6 z-30 w-[52px] h-[52px] rounded-2xl bg-gradient-to-br from-violet-500 via-fuchsia-500 to-pink-500 text-white flex items-center justify-center shadow-[0_10px_30px_-8px_rgba(217,70,239,0.75)] ring-1 ring-white/25 active:scale-95 transition"
+        >
+          {fabMode === "toggle" && episodeAction === "download" ? <Play className="w-6 h-6 fill-current" /> : <Download className="w-6 h-6" />}
+        </button>
+      )}
     </div>
   );
 }

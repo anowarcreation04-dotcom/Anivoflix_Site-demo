@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { DEFAULT_DESCRIPTION_HEADING, fetchAutoDescription, fetchDescriptionHeading } from "@/lib/notices";
-import { AlignLeft, ChevronDown } from "lucide-react";
+import { AlignLeft, ChevronDown, ChevronRight } from "lucide-react";
 
 const HEAD_FONT = { fontFamily: "'Baloo Da 2', 'Hind Siliguri', 'Noto Sans Bengali', sans-serif" } as const;
 const BODY_FONT = { fontFamily: "'Hind Siliguri', 'Noto Sans Bengali', sans-serif" } as const;
 
 const LONG_TEXT_LIMIT = 130;
 
-export function DescriptionBox({ text }: { text: string }) {
+export function DescriptionBox({ text, inline = false }: { text: string; inline?: boolean }) {
   const [expanded, setExpanded] = useState(false);
   const { data: heading = DEFAULT_DESCRIPTION_HEADING } = useQuery({
     queryKey: ["site", "description-heading"],
@@ -27,6 +27,34 @@ export function DescriptionBox({ text }: { text: string }) {
   if (!content) return null;
 
   const isLong = content.length > LONG_TEXT_LIMIT;
+
+  // Plain version used inside the post page's details card: no box, no
+  // heading, two lines of text and a "More" toggle.
+  if (inline) {
+    return (
+      <div className="mt-3">
+        <p
+          style={BODY_FONT}
+          className={`text-[13px] font-medium leading-[1.7] text-white/70 whitespace-pre-line break-words ${
+            isLong && !expanded ? "line-clamp-2" : ""
+          }`}
+        >
+          {content}
+        </p>
+        {isLong && (
+          <button
+            type="button"
+            onClick={() => setExpanded((v) => !v)}
+            style={BODY_FONT}
+            className="mt-1 ml-auto flex items-center gap-0.5 text-[13px] font-bold text-fuchsia-400 transition active:scale-95"
+          >
+            {expanded ? "Less" : "More"}
+            <ChevronRight size={14} className={expanded ? "-rotate-90" : ""} />
+          </button>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="relative mt-3 max-w-2xl overflow-hidden rounded-xl border border-purple-500/25 bg-gradient-to-b from-purple-500/[0.08] to-white/[0.02] p-3 shadow-[0_0_24px_-14px_rgba(168,85,247,0.45)]">
