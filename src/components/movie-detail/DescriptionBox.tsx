@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { DEFAULT_DESCRIPTION_HEADING, fetchAutoDescription, fetchDescriptionHeading } from "@/lib/notices";
 import { AlignLeft, ChevronDown, ChevronRight } from "lucide-react";
@@ -10,6 +10,8 @@ const LONG_TEXT_LIMIT = 130;
 
 export function DescriptionBox({ text, inline = false }: { text: string; inline?: boolean }) {
   const [expanded, setExpanded] = useState(false);
+  const [clamped, setClamped] = useState(false);
+  const textRef = useRef<HTMLParagraphElement>(null);
   const { data: heading = DEFAULT_DESCRIPTION_HEADING } = useQuery({
     queryKey: ["site", "description-heading"],
     queryFn: fetchDescriptionHeading,
@@ -24,32 +26,63 @@ export function DescriptionBox({ text, inline = false }: { text: string; inline?
   });
   // The post's own description wins; otherwise show the auto description.
   const content = (text || "").trim() || autoText.trim();
+
+  // Inline version: find out whether the 2-line clamp actually cuts the text,
+  // so the "More" button is only shown when there is more to read.
+  useEffect(() => {
+    if (!inline || expanded) return;
+    const el = textRef.current;
+    if (!el) return;
+    const check = () => setClamped(el.scrollHeight > el.clientHeight + 1);
+    check();
+    window.addEventListener("resize", check);
+    if (typeof document !== "undefined" && (document as any).fonts?.ready) {
+      (document as any).fonts.ready.then(check).catch(() => {});
+    }
+    return () => window.removeEventListener("resize", check);
+  }, [inline, expanded, content]);
+
   if (!content) return null;
 
   const isLong = content.length > LONG_TEXT_LIMIT;
 
   // Plain version used inside the post page's details card: no box, no
-  // heading, two lines of text and a "More" toggle.
+  // heading, two lines of text with "More" sitting at the end of the second
+  // line (where the "..." would be).
   if (inline) {
     return (
-      <div className="mt-3">
-        <p
-          style={BODY_FONT}
-          className={`text-[13px] font-medium leading-[1.7] text-white/70 whitespace-pre-line break-words ${
-            isLong && !expanded ? "line-clamp-2" : ""
-          }`}
-        >
-          {content}
-        </p>
-        {isLong && (
+      <div className="mt-2">
+        <div className="relative">
+          <p
+            ref={textRef}
+            style={BODY_FONT}
+            className={`text-[13px] font-medium leading-[1.7] text-white/70 whitespace-pre-line break-words ${
+              expanded ? "" : "line-clamp-2"
+            }`}
+          >
+            {content}
+          </p>
+          {!expanded && clamped && (
+            <button
+              type="button"
+              onClick={() => setExpanded(true)}
+              style={BODY_FONT}
+              className="absolute bottom-0 right-0 flex items-center gap-0.5 pl-10 text-[13px] font-bold leading-[1.7] text-fuchsia-400 bg-gradient-to-l from-[#0a0a0a] from-60% to-transparent transition active:scale-95"
+            >
+              More
+              <ChevronRight size={14} />
+            </button>
+          )}
+        </div>
+        {expanded && (
           <button
             type="button"
-            onClick={() => setExpanded((v) => !v)}
+            onClick={() => setExpanded(false)}
             style={BODY_FONT}
             className="mt-1 ml-auto flex items-center gap-0.5 text-[13px] font-bold text-fuchsia-400 transition active:scale-95"
           >
-            {expanded ? "Less" : "More"}
-            <ChevronRight size={14} className={expanded ? "-rotate-90" : ""} />
+            Less
+            <ChevronRight size={14} className="-rotate-90" />
           </button>
         )}
       </div>

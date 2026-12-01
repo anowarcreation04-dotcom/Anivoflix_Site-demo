@@ -4,7 +4,7 @@ import { fetchPlayerSandbox } from "@/lib/notices";
 import { useParams, useRouter, useLoaderData } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { Star, Play, Download, ArrowLeft, Server, Smartphone, Minimize, Volume2, Clock, Layers } from "lucide-react";
+import { Star, Play, Download, ArrowLeft, Smartphone, Minimize, Volume2, Clock, Layers } from "lucide-react";
 import { Header } from "@/components/Header";
 import { MovieCard } from "@/components/MovieCard";
 import { fetchMovie, fetchMovies, incrementMovieView, subscribeToMovie } from "@/lib/movies";
@@ -158,6 +158,25 @@ export function MoviePage() {
   const initialViewState = readViewState();
 
   const [playing, setPlaying] = useState(false);
+
+  // Floating download button: "Download Now" is shown for 2 seconds when the
+  // page opens, then the button shrinks back to just the icon. The label comes
+  // back for 2 seconds every 5 minutes.
+  const [fabLabelOn, setFabLabelOn] = useState(true);
+  useEffect(() => {
+    let hideTimer: ReturnType<typeof setTimeout> | undefined;
+    const flash = () => {
+      setFabLabelOn(true);
+      if (hideTimer) clearTimeout(hideTimer);
+      hideTimer = setTimeout(() => setFabLabelOn(false), 2000);
+    };
+    flash();
+    const interval = setInterval(flash, 5 * 60 * 1000);
+    return () => {
+      clearInterval(interval);
+      if (hideTimer) clearTimeout(hideTimer);
+    };
+  }, []);
   // The visitor's own Play/Download choice. When it is null the page picks one
   // itself (Play when there is something to play, otherwise Download).
   const [actionOverride, setActionOverride] = useState<"play" | "download" | null>(initialViewState.episodeAction);
@@ -641,10 +660,10 @@ export function MoviePage() {
                     {movie.duration_minutes && (
                       <span className={chipBase}><Clock className="w-3 h-3" /> {formatRuntime(movie.duration_minutes)}</span>
                     )}
-                    {seasonCount > 0 ? (
+                    {(movie as any).season ? (
+                      <span className={chipBase}><Layers className="w-3 h-3" /> {(movie as any).season}</span>
+                    ) : seasonCount > 0 ? (
                       <span className={chipBase}><Layers className="w-3 h-3" /> {seasonCount} Season(s)</span>
-                    ) : (movie as any).season ? (
-                      <span className={cn(chipBase, "uppercase")}><Layers className="w-3 h-3" /> {(movie as any).season}</span>
                     ) : null}
                   </div>
                 </div>
@@ -654,7 +673,7 @@ export function MoviePage() {
 
             {/* Episodes / Download episodes (no box, full width) */}
             {isEpisodeContent && episodeAction && (
-              <section className="mt-4">
+              <section className="mt-2">
                 <div>
                   <div className="flex items-center justify-between gap-3">
                     <p className="text-[12px] font-bold text-white">
@@ -682,16 +701,7 @@ export function MoviePage() {
                     ) : null}
                   </div>
 
-                  <div className="mt-3 flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
-                    {canUseMainServer && (
-                      <button
-                        type="button"
-                        onClick={() => handleServerChoice("main")}
-                        className={cn("shrink-0 inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full border text-[11px] font-bold transition-all active:scale-95", serverChoice === "main" ? "bg-gradient-to-r from-violet-500 via-fuchsia-500 to-pink-500 border-transparent text-white shadow-[0_6px_16px_-6px_rgba(217,70,239,0.7)]" : "bg-violet-500/10 border-violet-400/25 text-violet-100 hover:bg-violet-500/20")}
-                      >
-                        <Server className="w-3.5 h-3.5" /> Main Server
-                      </button>
-                    )}
+                  <div className="mt-2 flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
                     {epPageCount > 1 && Array.from({ length: epPageCount }).map((_, i) => {
                       const from = i * EP_PAGE_SIZE + 1;
                       const to = Math.min((i + 1) * EP_PAGE_SIZE, displayEpisodeList.length);
@@ -753,16 +763,42 @@ export function MoviePage() {
       </div>
 
       {/* Floating download button */}
-      {fabMode && !showComments && (
-        <button
-          type="button"
-          onClick={handleFabClick}
-          aria-label={fabMode === "toggle" && episodeAction === "download" ? "Back to Play" : "Download"}
-          className="fixed right-4 bottom-[84px] md:bottom-6 z-30 w-[52px] h-[52px] rounded-2xl bg-gradient-to-br from-violet-500 via-fuchsia-500 to-pink-500 text-white flex items-center justify-center shadow-[0_10px_30px_-8px_rgba(217,70,239,0.75)] ring-1 ring-white/25 active:scale-95 transition"
-        >
-          {fabMode === "toggle" && episodeAction === "download" ? <Play className="w-6 h-6 fill-current" /> : <Download className="w-6 h-6" />}
-        </button>
-      )}
+      {fabMode && !showComments && (() => {
+        const showsPlayIcon = fabMode === "toggle" && episodeAction === "download";
+        const expanded = fabLabelOn && !showsPlayIcon;
+        return (
+          <div className="fixed right-4 bottom-[84px] md:bottom-6 z-30">
+            {expanded && (
+              <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-2xl bg-fuchsia-500/40 animate-ping" />
+            )}
+            <button
+              type="button"
+              onClick={handleFabClick}
+              aria-label={showsPlayIcon ? "Back to Play" : "Download"}
+              className={cn(
+                "relative h-[52px] rounded-2xl overflow-hidden bg-gradient-to-br from-violet-500 via-fuchsia-500 to-pink-500 text-white flex items-center justify-center shadow-[0_10px_30px_-8px_rgba(217,70,239,0.75)] ring-1 ring-white/25 active:scale-95 transition-[width,transform] duration-500 ease-out",
+                expanded ? "w-[160px]" : "w-[52px]"
+              )}
+            >
+              {showsPlayIcon ? (
+                <Play className="w-6 h-6 fill-current" />
+              ) : (
+                <>
+                  <Download className={cn("w-6 h-6 shrink-0 transition-transform duration-500", expanded && "scale-110")} />
+                  <span
+                    className={cn(
+                      "overflow-hidden whitespace-nowrap text-[14px] font-bold transition-all duration-500 ease-out",
+                      expanded ? "ml-2 max-w-[110px] translate-x-0 opacity-100" : "ml-0 max-w-0 translate-x-3 opacity-0"
+                    )}
+                  >
+                    Download Now
+                  </span>
+                </>
+              )}
+            </button>
+          </div>
+        );
+      })()}
     </div>
   );
 }
