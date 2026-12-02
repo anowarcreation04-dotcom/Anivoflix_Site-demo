@@ -4,7 +4,7 @@ import { fetchPlayerSandbox } from "@/lib/notices";
 import { useParams, useRouter, useLoaderData } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { Star, Play, Download, ArrowLeft, Smartphone, Minimize, Volume2, Clock, Layers } from "lucide-react";
+import { Star, Play, Download, ArrowLeft, Smartphone, Minimize, Volume2, Clock, Layers, ChevronDown } from "lucide-react";
 import { Header } from "@/components/Header";
 import { MovieCard } from "@/components/MovieCard";
 import { fetchMovie, fetchMovies, incrementMovieView, subscribeToMovie } from "@/lib/movies";
@@ -533,7 +533,7 @@ export function MoviePage() {
         <div className="w-full aspect-video max-h-[80vh] bg-white/5 flex flex-col items-center justify-center gap-3">
           <div className="relative h-12 w-12" role="status" aria-label="Loading">
             <span className="absolute inset-0 rounded-full border-[3px] border-white/10" />
-            <span className="absolute inset-0 rounded-full border-[3px] border-transparent border-t-fuchsia-500 border-r-violet-500 animate-spin" />
+            <span className="absolute inset-0 rounded-full border-[3px] border-transparent border-t-red-500 border-r-red-400 animate-spin" />
           </div>
           <div className="text-center">
             <p
@@ -559,7 +559,31 @@ export function MoviePage() {
 
   const bg = movie.backdrop_url ?? movie.poster_url ?? "";
   const seasonCount = seasons.length;
-  const chipBase = "inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/[0.07] px-2 py-0.5 text-[10px] font-medium text-white/85";
+  const chipBase = "inline-flex items-center gap-1 rounded-full border border-red-500/30 bg-red-950/50 px-2.5 py-0.5 text-[11px] font-medium text-red-50/90";
+
+  // Play page = red theme, Download page = green theme (episode list + floating button).
+  const isDl = episodeAction === "download";
+  const episodesHeading = isMovieQuality
+    ? (isDl ? "Download Quality" : "Quality")
+    : (isDl ? "Download Episodes" : "Episodes");
+  const seasonLabel = (season: any, index: number) =>
+    isDl
+      ? `S${season.season_number ?? index + 1}`
+      : season.title || `Season ${season.season_number ?? index + 1}`;
+  const seasonBoxClass =
+    "inline-flex items-center rounded-lg border border-white/15 bg-[#14141b] px-3 py-1.5 text-[12px] font-bold text-white";
+  const pillActive = isDl
+    ? "border-transparent bg-gradient-to-r from-emerald-500 to-emerald-400 text-white shadow-[0_6px_16px_-6px_rgba(16,185,129,0.8)]"
+    : "border-transparent bg-gradient-to-r from-red-500 to-red-600 text-white shadow-[0_6px_16px_-6px_rgba(239,68,68,0.8)]";
+  const pillIdle = isDl
+    ? "border-emerald-500/25 bg-emerald-950/50 text-emerald-100 hover:bg-emerald-900/50"
+    : "border-red-500/25 bg-red-950/50 text-red-50 hover:bg-red-900/50";
+  const epActive = isDl
+    ? "border-transparent bg-gradient-to-br from-emerald-500 to-emerald-400 text-white shadow-[0_6px_18px_-6px_rgba(16,185,129,0.85)]"
+    : "border-transparent bg-gradient-to-br from-red-500 to-red-600 text-white shadow-[0_6px_18px_-6px_rgba(239,68,68,0.85)]";
+  const epIdle = isDl
+    ? "border-emerald-500/25 bg-emerald-950/50 text-emerald-300 hover:bg-emerald-900/50 hover:border-emerald-400/50"
+    : "border-red-500/20 bg-red-950/50 text-white hover:bg-red-900/50 hover:border-red-400/40";
 
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-white pb-4">
@@ -592,14 +616,14 @@ export function MoviePage() {
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
-            {canPlay && (
+            {canPlay && !isDl && (
               <button
                 type="button"
                 onClick={handleBigPlay}
                 aria-label="Play"
                 className="absolute inset-0 flex items-center justify-center"
               >
-                <span className="w-16 h-16 rounded-full bg-gradient-to-br from-violet-500 via-fuchsia-500 to-pink-500 text-white flex items-center justify-center shadow-[0_8px_30px_-6px_rgba(217,70,239,0.75)] ring-2 ring-white/25 active:scale-95 transition">
+                <span className="w-16 h-16 rounded-full bg-gradient-to-br from-red-500 to-red-600 text-white flex items-center justify-center shadow-[0_8px_30px_-6px_rgba(239,68,68,0.75)] ring-2 ring-white/25 active:scale-95 transition">
                   <Play className="w-7 h-7 fill-current" />
                 </span>
               </button>
@@ -616,7 +640,7 @@ export function MoviePage() {
             onClick={() => setShowComments(false)}
             className={cn(
               "pt-3 pb-2.5 text-sm font-semibold border-b-2 transition",
-              !showComments ? "text-fuchsia-300 border-fuchsia-500" : "text-white/45 border-transparent hover:text-white/70"
+              !showComments ? "text-red-400 border-red-500" : "text-white/45 border-transparent hover:text-white/70"
             )}
           >
             Video
@@ -626,10 +650,10 @@ export function MoviePage() {
             onClick={() => setShowComments(true)}
             className={cn(
               "pt-3 pb-2.5 text-sm font-semibold border-b-2 transition",
-              showComments ? "text-fuchsia-300 border-fuchsia-500" : "text-white/45 border-transparent hover:text-white/70"
+              showComments ? "text-red-400 border-red-500" : "text-white/45 border-transparent hover:text-white/70"
             )}
           >
-            Comments{commentCount != null && <span className="ml-1.5 text-fuchsia-400">{commentCount}</span>}
+            Comments{commentCount != null && <span className="ml-1.5 text-red-400">{commentCount}</span>}
           </button>
         </div>
 
@@ -642,7 +666,7 @@ export function MoviePage() {
             {/* Details card */}
             <section className="mt-3">
               <div className="flex gap-3">
-                <div className="w-[84px] sm:w-28 shrink-0 aspect-[2/3] rounded-xl overflow-hidden bg-white/5 ring-1 ring-white/15">
+                <div className="w-[84px] sm:w-28 shrink-0 aspect-[2/3] rounded-xl overflow-hidden bg-white/5 ring-1 ring-red-500/30">
                   {movie.poster_url ? (
                     <img src={movie.poster_url} alt={movie.title} className="w-full h-full object-cover" />
                   ) : (
@@ -666,7 +690,7 @@ export function MoviePage() {
                     {movie.languages && movie.languages.map((lang: string) => (
                       <span
                         key={lang}
-                        className="inline-flex items-center gap-1 rounded-full border border-purple-300/45 bg-purple-500/20 px-2 py-0.5 text-[10px] font-medium text-purple-100"
+                        className="inline-flex items-center gap-1 rounded-full border border-red-500/30 bg-red-950/50 px-2.5 py-0.5 text-[11px] font-medium text-red-50/90"
                       >
                         <Volume2 className="w-3 h-3" /> {lang}
                       </span>
@@ -687,79 +711,84 @@ export function MoviePage() {
 
             {/* Episodes / Download episodes (no box, full width) */}
             {isEpisodeContent && episodeAction && (
-              <section className="mt-2">
-                <div>
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="text-[12px] font-bold text-white">
-                      {isMovieQuality
-                        ? (episodeAction === "play" ? "Quality" : "Download Quality")
-                        : (episodeAction === "play" ? "Episodes" : "Download Episodes")}
-                    </p>
-                    {seasons.length > 1 ? (
+              <section className="mt-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <h2 className="truncate text-[15px] font-bold text-white">{episodesHeading}</h2>
+                    {isDl && (
+                      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-500/10 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wide text-emerald-300">
+                        <Download className="h-3.5 w-3.5" /> Download
+                      </span>
+                    )}
+                  </div>
+                  {seasons.length > 1 ? (
+                    <div className="relative shrink-0">
                       <select
                         value={selectedSeason?.id ?? ""}
                         onChange={(e) => setSelectedSeasonId(e.target.value)}
                         aria-label="Season"
-                        className="text-[10px] font-bold text-white bg-[#17171f] border border-white/15 rounded-md px-2 py-1 outline-none"
+                        className={cn(seasonBoxClass, "appearance-none pr-7 outline-none")}
                       >
                         {seasons.map((season: any, index: number) => (
                           <option key={season.id || index} value={season.id}>
-                            {season.title || `Season ${season.season_number ?? index + 1}`}
+                            {seasonLabel(season, index)}
                           </option>
                         ))}
                       </select>
-                    ) : seasons.length === 1 ? (
-                      <span className="text-[10px] font-bold text-white bg-[#17171f] border border-white/15 rounded-md px-2 py-1">
-                        {seasons[0].title || `Season ${seasons[0].season_number ?? 1}`}
-                      </span>
-                    ) : null}
-                  </div>
+                      <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-white/80" />
+                    </div>
+                  ) : seasons.length === 1 ? (
+                    <span className={cn(seasonBoxClass, "shrink-0")}>{seasonLabel(seasons[0], 0)}</span>
+                  ) : null}
+                </div>
 
-                  <div className="mt-2 flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
-                    {epPageCount > 1 && Array.from({ length: epPageCount }).map((_, i) => {
-                      const from = i * EP_PAGE_SIZE + 1;
-                      const to = Math.min((i + 1) * EP_PAGE_SIZE, displayEpisodeList.length);
+                <div className="mt-3 flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
+                  {epPageCount > 1 && Array.from({ length: epPageCount }).map((_, i) => {
+                    const from = i * EP_PAGE_SIZE + 1;
+                    const to = Math.min((i + 1) * EP_PAGE_SIZE, displayEpisodeList.length);
+                    return (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => setEpPage(i)}
+                        className={cn(
+                          "shrink-0 inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full border text-[12px] font-bold transition-all active:scale-95",
+                          i === safeEpPage ? pillActive : pillIdle
+                        )}
+                      >
+                        {from}-{to}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {serverChoice && displayEpisodeList.length > 0 && (
+                  <div className="mt-2 grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-12 gap-2">
+                    {pageEpisodes.map((ep: any, pIdx: number) => {
+                      const idx = epPageStart + pIdx;
+                      const label = String(ep.episode_number ?? idx + 1);
+                      const active = episodeList.findIndex((item: any) => item.id === ep.id) === selectedEpisode;
                       return (
                         <button
-                          key={i}
+                          key={ep.id || idx}
                           type="button"
-                          onClick={() => setEpPage(i)}
-                          className={cn("shrink-0 inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full border text-[11px] font-bold transition-all active:scale-95", i === safeEpPage ? "bg-gradient-to-r from-violet-500 via-fuchsia-500 to-pink-500 border-transparent text-white" : "bg-violet-500/10 border-violet-400/25 text-violet-100 hover:bg-violet-500/20")}
+                          data-anivoflix-episode-button="true"
+                          onPointerDown={(event) => event.stopPropagation()}
+                          onClick={(event) => { event.stopPropagation(); handleEpisodeClick(idx); }}
+                          className={cn(
+                            "h-11 rounded-xl border text-[15px] font-bold transition-all duration-200 active:scale-95",
+                            isDl && "flex flex-col items-center justify-center gap-0.5 leading-none",
+                            active ? epActive : epIdle
+                          )}
+                          title={ep.title || `${isMovieQuality ? "Quality" : "Episode"} ${label}`}
                         >
-                          {from}-{to}
+                          {isDl && <Download className="h-3.5 w-3.5" />}
+                          <span>{label}</span>
                         </button>
                       );
                     })}
                   </div>
-
-                  {serverChoice && displayEpisodeList.length > 0 && (
-                    <div className="mt-2 grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-12 gap-2">
-                      {pageEpisodes.map((ep: any, pIdx: number) => {
-                        const idx = epPageStart + pIdx;
-                        const label = String(ep.episode_number ?? idx + 1);
-                        const active = episodeList.findIndex((item: any) => item.id === ep.id) === selectedEpisode;
-                        return (
-                          <button
-                            key={ep.id || idx}
-                            type="button"
-                            data-anivoflix-episode-button="true"
-                            onPointerDown={(event) => event.stopPropagation()}
-                            onClick={(event) => { event.stopPropagation(); handleEpisodeClick(idx); }}
-                            className={cn(
-                              "h-11 rounded-xl border text-[14px] font-bold transition-all duration-200 active:scale-95",
-                              active
-                                ? "border-transparent bg-gradient-to-br from-violet-500 via-fuchsia-500 to-pink-500 text-white shadow-[0_6px_16px_-6px_rgba(217,70,239,0.8)]"
-                                : "border-violet-400/20 bg-violet-500/10 text-violet-100 hover:bg-fuchsia-500/20 hover:border-fuchsia-400/40"
-                            )}
-                            title={ep.title || `${isMovieQuality ? "Quality" : "Episode"} ${label}`}
-                          >
-                            {label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
+                )}
               </section>
             )}
           </>
@@ -783,14 +812,17 @@ export function MoviePage() {
         return (
           <div className="fixed right-4 bottom-[84px] md:bottom-6 z-30">
             {expanded && (
-              <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-2xl bg-fuchsia-500/40 animate-ping" />
+              <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-2xl bg-emerald-400/40 animate-ping" />
             )}
             <button
               type="button"
               onClick={handleFabClick}
               aria-label={showsPlayIcon ? "Back to Play" : "Download"}
               className={cn(
-                "relative h-[52px] rounded-2xl overflow-hidden bg-gradient-to-br from-violet-500 via-fuchsia-500 to-pink-500 text-white flex items-center justify-center shadow-[0_10px_30px_-8px_rgba(217,70,239,0.75)] ring-1 ring-white/25 active:scale-95 transition-[width,transform] duration-500 ease-out",
+                "relative h-[52px] rounded-2xl overflow-hidden flex items-center justify-center ring-1 ring-white/25 active:scale-95 transition-[width,transform] duration-500 ease-out",
+                showsPlayIcon
+                  ? "bg-gradient-to-br from-red-500 to-red-600 text-white shadow-[0_10px_30px_-8px_rgba(239,68,68,0.75)]"
+                  : "bg-gradient-to-br from-emerald-500 to-emerald-400 text-[#04130d] shadow-[0_10px_30px_-8px_rgba(16,185,129,0.75)]",
                 expanded ? "w-[160px]" : "w-[52px]"
               )}
             >
@@ -825,7 +857,7 @@ function YouMayLike({ movies, title = "Related Posts" }: { movies: Movie[]; titl
     <section className="mt-8">
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-xl sm:text-2xl font-bold flex items-center gap-2">
-          <span className="w-1 h-6 rounded-full bg-gradient-to-b from-violet-500 via-fuchsia-500 to-pink-500" />
+          <span className="w-1 h-6 rounded-full bg-gradient-to-b from-red-500 to-red-600" />
           {title}
         </h3>
       </div>
@@ -1052,7 +1084,7 @@ function Player({
           type="button"
           onClick={toggleRotateFullscreen}
           aria-label={isFs ? "ছোট করো" : "ঘোরাও"}
-          className="absolute right-[11px] bottom-[6px] z-20 w-8 h-8 rounded-full bg-gradient-to-br from-violet-500 via-fuchsia-500 to-pink-500 text-white flex items-center justify-center border border-white/20 active:scale-90 transition"
+          className="absolute right-[11px] bottom-[6px] z-20 w-8 h-8 rounded-full bg-gradient-to-br from-red-500 to-red-600 text-white flex items-center justify-center border border-white/20 active:scale-90 transition"
         >
           {isFs ? <Minimize className="w-4 h-4" /> : <Smartphone className="w-4 h-4 -rotate-90" />}
         </button>
@@ -1068,7 +1100,7 @@ function Player({
               className={cn(
                 "px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider border backdrop-blur-none transition-all",
                 currentServer === idx 
-                  ? "bg-gradient-to-r from-violet-500 via-fuchsia-500 to-pink-500 border-transparent text-white shadow-[0_0_15px_rgba(217,70,239,0.5)]" 
+                  ? "bg-gradient-to-r from-red-500 to-red-600 border-transparent text-white shadow-[0_0_15px_rgba(239,68,68,0.5)]" 
                   : "bg-black/40 border-white/10 text-white/70 hover:bg-black/60 hover:text-white"
               )}
             >
