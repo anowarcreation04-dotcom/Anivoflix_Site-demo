@@ -134,218 +134,72 @@ const mapMovie = (doc: any): Movie => {
 
 import { onSnapshot, Unsubscribe } from "firebase/firestore";
 
-export function subscribeToMovies(
-  opts: { genre?: string; featured?: boolean; search?: string; type?: ContentType; onlyPublished?: boolean; language?: string; trendingOnly?: boolean; limitCount?: number },
-  onUpdate: (movies: Movie[]) => void,
-  onError?: (error: any) => void
-): Unsubscribe {
-  const moviesRef = collection(db, "movies");
-  // Always query by created_at desc if possible to get latest content
-  let q = query(moviesRef, orderBy("created_at", "desc"), limit(Math.max((opts?.limitCount || 24) * 4, 48)));
+// Loads servers + seasons (+ each season's episodes) all in parallel and
+// merges them with the main movie data. Shared by fetchMovie and
+// subscribeToMovie so both use exactly the same logic.
+async function loadMovieExtras(id: string) {
+  const [serversSnapshot, seasonsSnapshot] = await Promise.all([
+    getDocs(collection(db, `movies/${id}/servers`)),
+    getDocs(query(collection(db, `movies/${id}/seasons`))),
+  ]);
 
-  if (opts?.genre) q = query(moviesRef, where("genre", "==", opts.genre), limit(Math.max((opts?.limitCount || 24) * 4, 48)));
-  if (opts?.featured) q = query(moviesRef, where("is_featured", "==", true));
-  if (opts?.type) q = query(moviesRef, where("type", "==", opts.type), limit(Math.max((opts?.limitCount || 24) * 4, 48)));
-  if (opts?.language) q = query(moviesRef, where("languages", "array-contains", opts.language), limit(Math.max((opts?.limitCount || 24) * 4, 48)));
-  if (opts?.trendingOnly) q = query(moviesRef, where("is_trending", "==", true), limit(Math.max((opts?.limitCount || 12) * 4, 48)));
+  const movie_servers = serversSnapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
 
-  return onSnapshot(q, (snapshot) => {
-    let movies = snapshot.docs.map(mapMovie);
-    
-    // Client-side filtering to avoid index errors in Firebase
-    if (opts?.onlyPublished) {
-      movies = movies.filter(m => (m as any).status !== "draft");
-    }
+  const seasons = (
+    await Promise.all(
+      seasonsSnapshot.docs.map(async (sDoc) => {
+        const episodesSnapshot = await getDocs(
+          query(collection(db, `movies/${id}/seasons/${sDoc.id}/episodes`)),
+        );
+        const episodes = episodesSnapshot.docs
+          .map((eDoc) => ({ id: eDoc.id, ...eDoc.data() }))
+          .sort((a: any, b: any) => episodeSortKey(a.episode_number) - episodeSortKey(b.episode_number));
+        // Only expose seasons that contain at least one usable play or download link.
+        const hasUsableEpisode = episodes.some((episode: any) =>
+          Boolean(episode.url || episode.video_url || episode.download_url || episode.download),
+        );
+        if (!hasUsableEpisode) return null;
+        return { id: sDoc.id, ...sDoc.data(), episodes };
+      }),
+    )
+  ).filter(Boolean);
 
-    // Sort manually in memory to ensure new posts appear at top without needing complex Firestore indexes
-    movies.sort((a, b) => {
-      const dateA = new Date((a as any).updated_at || a.created_at).getTime();
-      const dateB = new Date((b as any).updated_at || b.created_at).getTime();
-      return dateB - dateA;
-    });
-
-    if (opts?.search) {
-      const search = opts.search.toLowerCase();
-      movies = movies.filter(m => m.title.toLowerCase().includes(search));
-    }
-    // Update local caches
-    const cacheKey = JSON.stringify(opts || {});
-    moviesListCache.set(cacheKey, { data: movies, timestamp: Date.now() });
-    onUpdate(movies);
-  }, (error) => {
-    console.error("Firestore movies subscription error:", error);
-    if (onError) onError(error);
-  });
+  return { movie_servers, seasons };
 }
 
-
-/**
- * Live catalog search used by the header search box.
- * It loads the published catalog, then performs case-insensitive substring
- * matching so a single word can match every post containing that word.
- */
-let searchCatalogCache: { data: Movie[]; timestamp: number } | null = null;
-
-export async function fetchSearchMovies(searchTerm: string): Promise<Movie[]> {
-  const term = searchTerm.trim().toLowerCase();
-  if (!term) return [];
-
-  try {
-    const now = Date.now();
-    // Reuse the catalog briefly while the user types. This avoids a Firestore
-    // read on every search keystroke and makes the header feel instant.
-    if (!searchCatalogCache || now - searchCatalogCache.timestamp > 60_000) {
-      const moviesRef = collection(db, "movies");
-      const snapshot = await getDocs(query(moviesRef, orderBy("updated_at", "desc")));
-      searchCatalogCache = {
-        data: snapshot.docs
-          .map(mapMovie)
-          .filter((m) => (m as any).status !== "draft"),
-        timestamp: now,
-      };
-    }
-
-    return searchCatalogCache.data.filter((m) => m.title.toLowerCase().includes(term));
-  } catch (error) {
-    console.error("Error fetching live search results:", error);
-    return [];
-  }
-}
-
-export async function fetchMovies(opts?: { genre?: string; featured?: boolean; search?: string; type?: ContentType; onlyPublished?: boolean; language?: string; trendingOnly?: boolean; limitCount?: number }) {
-  const cacheKey = JSON.stringify(opts || {});
-  const cached = moviesListCache.get(cacheKey);
-  // Public movie lists should refresh quickly enough to pick up newly published posts,
-  // while still avoiding a Firestore request on every render. Admin data bypasses this cache.
-  const cacheTtl = opts?.onlyPublished === false ? 0 : 30_000;
-
-  if (cacheTtl > 0 && cached && Date.now() - cached.timestamp < cacheTtl) return cached.data;
-
-  try {
-    const moviesRef = collection(db, "movies");
-    const requestedLimit = opts?.limitCount || 24;
-    // Keep the Firestore query ordered by created_at, but read a small safety window
-    // when public results are filtered for drafts. This prevents a few draft records
-    // near the top from hiding newly published posts from "New Release".
-    const initialQueryLimit = opts?.onlyPublished
-      ? Math.min(Math.max(requestedLimit * 4, requestedLimit), Math.max(100, requestedLimit))
-      : Math.max(requestedLimit, 100);
-
-      const buildQuery = (queryLimit: number) => {
-      // Slider/Featured is intentionally unbounded: every post explicitly marked
-      // as Featured must remain available to the homepage until the admin turns
-      // Featured off. Other public lists keep their safety limit.
-      if (opts?.featured) {
-        return query(moviesRef, where("is_featured", "==", true));
-      }
-
-      // Latest Release includes every content category, but never download the
-      // entire movies collection on the homepage. Ordering by updated_at keeps
-      // edited older posts at the top while the limit prevents large catalogs
-      // from causing UI/network stalls.
-      if (!opts?.genre && !opts?.type && !opts?.language && !opts?.trendingOnly) {
-        return query(moviesRef, orderBy("updated_at", "desc"), limit(queryLimit));
-      }
-
-      let nextQuery = query(moviesRef, limit(queryLimit));
-
-      if (opts?.genre) nextQuery = query(moviesRef, where("genre", "==", opts.genre), limit(queryLimit));
-      if (opts?.type) nextQuery = query(moviesRef, where("type", "==", opts.type), limit(queryLimit));
-      if (opts?.language) nextQuery = query(moviesRef, where("languages", "array-contains", opts.language), limit(queryLimit));
-      if (opts?.trendingOnly) nextQuery = query(moviesRef, where("is_trending", "==", true), limit(queryLimit));
-
-      return nextQuery;
-    };
-
-    let snapshot = await getDocs(buildQuery(initialQueryLimit));
-    let movies = snapshot.docs.map(mapMovie);
-
-    // Client-side filtering is retained for compatibility with older records that
-    // may not have a status field. Public/admin-created records use "published".
-    if (opts?.onlyPublished) {
-      movies = movies.filter(m => (m as any).status !== "draft");
-
-      // If drafts consumed part of the first safety window, expand once more so the
-      // requested number of published posts can still be returned in newest-first order.
-      if (movies.length < requestedLimit && snapshot.docs.length === initialQueryLimit && initialQueryLimit < 100) {
-        const expandedLimit = Math.min(initialQueryLimit * 2, 100);
-        snapshot = await getDocs(buildQuery(expandedLimit));
-        movies = snapshot.docs.map(mapMovie).filter(m => (m as any).status !== "draft");
-      }
-    }
-
-    // Sort manually in memory so the newest published content always stays first.
-    movies.sort((a, b) => {
-      const dateA = new Date((a as any).updated_at || a.created_at).getTime();
-      const dateB = new Date((b as any).updated_at || b.created_at).getTime();
-      return dateB - dateA;
-    });
-
-    // Bounded public queries honor their requested size. Featured/Slider is
-    // deliberately unbounded so no manually selected slider post disappears.
-    if (!opts?.featured) {
-      movies = movies.slice(0, requestedLimit);
-    }
-
-    if (opts?.search) {
-      const search = opts.search.toLowerCase();
-      movies = movies.filter(m => m.title.toLowerCase().includes(search));
-    }
-
-    moviesListCache.set(cacheKey, { data: movies, timestamp: Date.now() });
-    return movies;
-  } catch (error) {
-    console.error("Error fetching movies:", error);
-    throw error;
-  }
-}
-
-export const movieCache = new Map<string, any>();
-export const moviesListCache = new Map<string, any>();
-
+// Same movie requested several times at once (route loader + useQuery +
+// live listener) now shares ONE set of Firestore reads instead of three.
+const movieInflight = new Map<string, Promise<any>>();
 
 export function subscribeToMovie(id: string, onUpdate: (movie: any) => void): Unsubscribe {
+  let first = true;
   return onSnapshot(doc(db, "movies", id), async (movieDoc) => {
     if (!movieDoc.exists()) {
+      movieCache.delete(id);
       onUpdate(null);
       return;
     }
 
     const movieData = mapMovie(movieDoc);
 
-    // Parallel fetch sub-collections (we don't subscribe to these to save connections, but refetch on main doc change)
-    const [serversSnapshot, seasonsSnapshot] = await Promise.all([
-      getDocs(collection(db, `movies/${id}/servers`)),
-      getDocs(query(collection(db, `movies/${id}/seasons`)))
-    ]);
+    // The very first snapshot fires right after the page opens, when the
+    // route loader / query has usually just fetched everything. Reuse that
+    // fresh copy instead of downloading all seasons and episodes again.
+    const cached = movieCache.get(id);
+    if (first && cached && Date.now() - cached.timestamp < 60_000) {
+      first = false;
+      return;
+    }
+    first = false;
 
-    const movie_servers = serversSnapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-
-    const seasons = (await Promise.all(seasonsSnapshot.docs.map(async (sDoc) => {
-      const episodesSnapshot = await getDocs(query(collection(db, `movies/${id}/seasons/${sDoc.id}/episodes`)));
-      const episodes = episodesSnapshot.docs
-        .map(eDoc => ({ id: eDoc.id, ...eDoc.data() }))
-        .sort((a: any, b: any) => episodeSortKey(a.episode_number) - episodeSortKey(b.episode_number));
-      // Only expose seasons that contain at least one usable play or download link.
-      const hasUsableEpisode = episodes.some((episode: any) =>
-        Boolean(episode.url || episode.video_url || episode.download_url || episode.download)
-      );
-      if (!hasUsableEpisode) return null;
-      return {
-        id: sDoc.id,
-        ...sDoc.data(),
-        episodes
-      };
-    }))).filter(Boolean);
-
-    const result = {
-      ...movieData,
-      movie_servers,
-      seasons
-    };
-    
-    movieCache.set(id, { data: result, timestamp: Date.now() });
-    onUpdate(result);
+    try {
+      const extras = await loadMovieExtras(id);
+      const result = { ...movieData, ...extras };
+      movieCache.set(id, { data: result, timestamp: Date.now() });
+      onUpdate(result);
+    } catch (error) {
+      console.error("Error refreshing movie:", error);
+    }
   }, (error) => {
     console.error("Firestore movie subscription error:", error);
   });
@@ -355,49 +209,32 @@ export async function fetchMovie(id: string) {
   const cached = movieCache.get(id);
   if (cached && Date.now() - cached.timestamp < 300000) return cached.data;
 
-  try {
-    const movieDoc = await getDoc(doc(db, "movies", id));
-    if (!movieDoc.exists()) return null;
+  const pending = movieInflight.get(id);
+  if (pending) return pending;
 
-    const movieData = mapMovie(movieDoc);
+  const request = (async () => {
+    try {
+      // Main document and all sub-collections are requested at the same
+      // time, not one after another.
+      const [movieDoc, extras] = await Promise.all([
+        getDoc(doc(db, "movies", id)),
+        loadMovieExtras(id),
+      ]);
+      if (!movieDoc.exists()) return null;
 
-    // Parallel fetch sub-collections
-    const [serversSnapshot, seasonsSnapshot] = await Promise.all([
-      getDocs(collection(db, `movies/${id}/servers`)),
-      getDocs(query(collection(db, `movies/${id}/seasons`)))
-    ]);
+      const result = { ...mapMovie(movieDoc), ...extras };
+      movieCache.set(id, { data: result, timestamp: Date.now() });
+      return result;
+    } catch (error) {
+      console.error("Error fetching movie:", error);
+      throw error;
+    } finally {
+      movieInflight.delete(id);
+    }
+  })();
 
-    const movie_servers = serversSnapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-
-    const seasons = (await Promise.all(seasonsSnapshot.docs.map(async (sDoc) => {
-      const episodesSnapshot = await getDocs(query(collection(db, `movies/${id}/seasons/${sDoc.id}/episodes`)));
-      const episodes = episodesSnapshot.docs
-        .map(eDoc => ({ id: eDoc.id, ...eDoc.data() }))
-        .sort((a: any, b: any) => episodeSortKey(a.episode_number) - episodeSortKey(b.episode_number));
-      // Only expose seasons that contain at least one usable play or download link.
-      const hasUsableEpisode = episodes.some((episode: any) =>
-        Boolean(episode.url || episode.video_url || episode.download_url || episode.download)
-      );
-      if (!hasUsableEpisode) return null;
-      return {
-        id: sDoc.id,
-        ...sDoc.data(),
-        episodes
-      };
-    }))).filter(Boolean);
-
-    const result = {
-      ...movieData,
-      movie_servers,
-      seasons
-    };
-    
-    movieCache.set(id, { data: result, timestamp: Date.now() });
-    return result;
-  } catch (error) {
-    console.error("Error fetching movie:", error);
-    throw error;
-  }
+  movieInflight.set(id, request);
+  return request;
 }
 
 // Global helper for Admin Panel to fetch full data for editing
