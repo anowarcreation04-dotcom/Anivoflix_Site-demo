@@ -67,7 +67,7 @@ export function DescriptionBox({ text, inline = false }: { text: string; inline?
               type="button"
               onClick={() => setExpanded(true)}
               style={BODY_FONT}
-              className="absolute bottom-0 right-0 flex items-center gap-0.5 pl-10 text-[13px] font-bold leading-[1.7] text-fuchsia-400 bg-gradient-to-l from-[#0a0a0a] from-60% to-transparent transition active:scale-95"
+              className="absolute bottom-0 right-0 flex items-center gap-0.5 pl-10 text-[13px] font-bold leading-[1.7] text-red-400 bg-gradient-to-l from-[#0a0a0a] from-60% to-transparent transition active:scale-95"
             >
               More
               <ChevronRight size={14} />
@@ -79,7 +79,7 @@ export function DescriptionBox({ text, inline = false }: { text: string; inline?
             type="button"
             onClick={() => setExpanded(false)}
             style={BODY_FONT}
-            className="mt-1 ml-auto flex items-center gap-0.5 text-[13px] font-bold text-fuchsia-400 transition active:scale-95"
+            className="mt-1 ml-auto flex items-center gap-0.5 text-[13px] font-bold text-red-400 transition active:scale-95"
           >
             Less
             <ChevronRight size={14} className="-rotate-90" />
