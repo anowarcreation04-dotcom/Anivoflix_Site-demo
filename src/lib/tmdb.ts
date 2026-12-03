@@ -82,3 +82,111 @@ export async function searchTmdb(
     };
   });
 }
+
+// ───────────────────────── Cast / credits helpers ─────────────────────────
+
+export type CastMember = {
+  id: number; // TMDB person id
+  name: string;
+  character: string;
+  profile_url: string | null;
+};
+
+export type PersonCredit = {
+  id: number;
+  mediaType: "movie" | "tv";
+  title: string;
+  year: number | null;
+};
+
+/** Lower-case title with brackets, season/language words and symbols removed. */
+export function normTitle(raw: string): string {
+  return (raw || "")
+    .toLowerCase()
+    .replace(/[\(\[\{][^\)\]\}]*[\)\]\}]/g, " ")
+    .replace(/\b(season|s)\s*\d+\b/g, " ")
+    .replace(/\b(bengali|bangla|hindi|korean|english|japanese|dubbed|dub|sub|subbed|full|movie|series|web|hd|18\+)\b/g, " ")
+    .replace(/[^\p{L}\p{N}]+/gu, "");
+}
+
+const yearOf = (d?: string) => {
+  const y = d ? parseInt(d.slice(0, 4), 10) : NaN;
+  return Number.isFinite(y) ? y : null;
+};
+
+const getJson = async (path: string, params: Record<string, string> = {}, signal?: AbortSignal) => {
+  const res = await fetch(buildUrl(path, { language: "en-US", ...params }), buildInit(signal));
+  if (!res.ok) throw new Error(`TMDB error ${res.status}`);
+  return res.json();
+};
+
+/**
+ * Find the TMDB entry for a post by title (+ year when known).
+ * Returns null when no confident match exists, so nothing wrong is ever filled in.
+ */
+export async function matchTmdb(
+  title: string,
+  year: number | null,
+  contentType: string,
+  signal?: AbortSignal,
+): Promise<TmdbResult | null> {
+  if (!hasTmdbKey()) return null;
+  const wanted = normTitle(title);
+  if (!wanted) return null;
+  const cleanQuery = title.replace(/[\(\[\{][^\)\]\}]*[\)\]\}]/g, " ").replace(/\s+/g, " ").trim() || title;
+
+  const order: Array<"Movie" | "Series"> = contentType === "Movie" ? ["Movie", "Series"] : ["Series", "Movie"];
+  for (const t of order) {
+    const results = await searchTmdb(cleanQuery, t, signal);
+    const same = results.filter((r) => normTitle(r.title) === wanted);
+    if (!same.length) continue;
+    if (year) {
+      const hit = same.find((r) => r.year != null && Math.abs(r.year - year) <= 1);
+      if (hit) return hit;
+      continue; // title matches but the year does not: treat as a different show
+    }
+    return same[0];
+  }
+  return null;
+}
+
+/** Top-billed cast of a movie / TV show. */
+export async function fetchCast(
+  mediaType: "movie" | "tv",
+  tmdbId: number,
+  signal?: AbortSignal,
+): Promise<CastMember[]> {
+  const data =
+    mediaType === "tv"
+      ? await getJson(`/tv/${tmdbId}/aggregate_credits`, {}, signal)
+      : await getJson(`/movie/${tmdbId}/credits`, {}, signal);
+  return (data.cast || [])
+    .filter((c: any) => c && c.id && c.name)
+    .slice(0, 24)
+    .map((c: any): CastMember => ({
+      id: c.id,
+      name: c.name,
+      character: (mediaType === "tv" ? c.roles?.[0]?.character : c.character) || "",
+      profile_url: c.profile_path ? `${IMG_BASE}/w185${c.profile_path}` : null,
+    }));
+}
+
+/** Everything an actor has appeared in (movies + TV). */
+export async function fetchPersonCredits(personId: number, signal?: AbortSignal): Promise<PersonCredit[]> {
+  const data = await getJson(`/person/${personId}/combined_credits`, {}, signal);
+  const seen = new Set<string>();
+  const out: PersonCredit[] = [];
+  for (const c of data.cast || []) {
+    if (c.media_type !== "movie" && c.media_type !== "tv") continue;
+    const key = `${c.media_type}:${c.id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({
+      id: c.id,
+      mediaType: c.media_type,
+      title: (c.media_type === "movie" ? c.title : c.name) || "",
+      year: yearOf(c.media_type === "movie" ? c.release_date : c.first_air_date),
+    });
+  }
+  return out;
+}

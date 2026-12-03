@@ -46,6 +46,10 @@ export type Movie = {
   updated_at: any;
   season?: string | null;
   view_count: number;
+  // Filled automatically from TMDB (admin > TMDB Auto Fill).
+  tmdb_id?: number | null;
+  tmdb_type?: "movie" | "tv" | null;
+  cast?: { id: number; name: string; character: string; profile_url: string | null }[];
 };
 
 export type MovieServer = {
@@ -129,6 +133,9 @@ const mapMovie = (doc: any): Movie => {
     updated_at: ensureDate(data?.updated_at),
     season: data?.season || null,
     view_count: typeof data?.view_count === "number" ? data.view_count : 0,
+    tmdb_id: typeof data?.tmdb_id === "number" ? data.tmdb_id : null,
+    tmdb_type: data?.tmdb_type === "movie" || data?.tmdb_type === "tv" ? data.tmdb_type : null,
+    cast: Array.isArray(data?.cast) ? data.cast : [],
   } as Movie;
 };
 
@@ -186,10 +193,7 @@ export function subscribeToMovies(
  */
 let searchCatalogCache: { data: Movie[]; timestamp: number } | null = null;
 
-export async function fetchSearchMovies(searchTerm: string): Promise<Movie[]> {
-  const term = searchTerm.trim().toLowerCase();
-  if (!term) return [];
-
+export async function fetchCatalog(): Promise<Movie[]> {
   try {
     const now = Date.now();
     // Reuse the catalog briefly while the user types. This avoids a Firestore
@@ -205,11 +209,18 @@ export async function fetchSearchMovies(searchTerm: string): Promise<Movie[]> {
       };
     }
 
-    return searchCatalogCache.data.filter((m) => m.title.toLowerCase().includes(term));
+    return searchCatalogCache.data;
   } catch (error) {
-    console.error("Error fetching live search results:", error);
+    console.error("Error fetching catalog:", error);
     return [];
   }
+}
+
+export async function fetchSearchMovies(searchTerm: string): Promise<Movie[]> {
+  const term = searchTerm.trim().toLowerCase();
+  if (!term) return [];
+  const catalog = await fetchCatalog();
+  return catalog.filter((m) => m.title.toLowerCase().includes(term));
 }
 
 export async function fetchMovies(opts?: { genre?: string; featured?: boolean; search?: string; type?: ContentType; onlyPublished?: boolean; language?: string; trendingOnly?: boolean; limitCount?: number }) {
