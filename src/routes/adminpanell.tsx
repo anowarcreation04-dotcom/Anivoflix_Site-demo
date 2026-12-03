@@ -10,6 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { TmdbTitleInput } from "@/components/TmdbTitleInput";
 import { db, auth, isAdminUser } from "@/lib/firebase";
 import { onAuthStateChanged, signInWithPopup, signInWithRedirect, GoogleAuthProvider, signOut } from "firebase/auth";
 import { 
@@ -1221,7 +1222,23 @@ export function AdminContent() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div className="space-y-1">
                 <Label className="text-[11px] text-white/60">Title</Label>
-                <Input placeholder="Inception" value={movieDialog.draft.title} onChange={e => setMovieDialog(s => ({ ...s, draft: { ...s.draft, title: e.target.value } }))} className="bg-white/5 border-white/10 h-8 text-xs px-2" />
+                <TmdbTitleInput
+                  placeholder="Inception"
+                  value={movieDialog.draft.title}
+                  contentType={movieDialog.draft.type}
+                  onChange={title => setMovieDialog(s => ({ ...s, draft: { ...s.draft, title } }))}
+                  onPick={r => setMovieDialog(s => ({
+                    ...s,
+                    draft: {
+                      ...s.draft,
+                      title: r.title,
+                      year: r.year ?? s.draft.year,
+                      rating: r.rating ?? s.draft.rating,
+                      poster_url: r.poster_url ?? s.draft.poster_url,
+                      backdrop_url: r.backdrop_url ?? s.draft.backdrop_url,
+                    },
+                  }))}
+                />
               </div>
               <div className="space-y-1">
                 <Label className="text-[11px] text-white/60">Type</Label>
