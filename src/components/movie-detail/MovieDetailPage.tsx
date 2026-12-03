@@ -159,19 +159,26 @@ export function MoviePage() {
 
   const [playing, setPlaying] = useState(false);
 
-  // Floating download button: "Download Now" is shown for the first 1 minute
-  // after the page opens, then only the icon for the next 1 minute, and this
-  // repeats (1 min label / 1 min icon).
-  const FAB_PHASE_MS = 60_000;
+  // Floating download button: "Download Now" is shown for the first 10 seconds
+  // after the page opens, then only the icon for the next 3 minutes, and this
+  // repeats (10 sec label / 3 min icon).
+  const FAB_LABEL_MS = 10_000;
+  const FAB_ICON_MS = 3 * 60_000;
   const [fabLabelOn, setFabLabelOn] = useState(true);
   useEffect(() => {
-    let labelOn = true;
-    setFabLabelOn(true);
-    const interval = setInterval(() => {
-      labelOn = !labelOn;
-      setFabLabelOn(labelOn);
-    }, FAB_PHASE_MS);
-    return () => clearInterval(interval);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const showLabel = () => {
+      setFabLabelOn(true);
+      timer = setTimeout(showIcon, FAB_LABEL_MS);
+    };
+    const showIcon = () => {
+      setFabLabelOn(false);
+      timer = setTimeout(showLabel, FAB_ICON_MS);
+    };
+    showLabel();
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
   }, []);
   // The visitor's own Play/Download choice. When it is null the page picks one
   // itself (Play when there is something to play, otherwise Download).
