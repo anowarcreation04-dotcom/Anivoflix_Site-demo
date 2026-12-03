@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { TmdbTitleInput } from "@/components/TmdbTitleInput";
+import { TmdbAutoFill } from "@/components/TmdbAutoFill";
 import { db, auth, isAdminUser } from "@/lib/firebase";
 import { onAuthStateChanged, signInWithPopup, signInWithRedirect, GoogleAuthProvider, signOut } from "firebase/auth";
 import { 
@@ -43,7 +44,7 @@ export const Route = createFileRoute("/adminpanell")({
   component: AdminContent,
 });
 
-type Tab = "dashboard" | "movies" | "series" | "anime" | "tv-shows" | "mini-drama" | "web-series" | "serial" | "adult" | "stars" | "categories" | "settings" | "ads" | "notices" | "comments";
+type Tab = "dashboard" | "movies" | "series" | "anime" | "tv-shows" | "mini-drama" | "web-series" | "serial" | "adult" | "stars" | "categories" | "settings" | "ads" | "notices" | "comments" | "tmdb";
 
 // Default public site domain used to build shareable links for posts.
 // The admin can change it from Settings > Share Link Domain.
@@ -724,6 +725,7 @@ export function AdminContent() {
               <NavItem active={activeTab === "settings"} icon={<Settings size={14} />} label="Site Settings" onClick={() => { setActiveTab("settings"); setIsSidebarOpen(false); }} />
               <NavItem active={activeTab === "notices"} icon={<Megaphone size={14} />} label="Notices" onClick={() => { setActiveTab("notices"); setIsSidebarOpen(false); }} />
               <NavItem active={activeTab === "comments"} icon={<MessageCircle size={14} />} label="Comments" onClick={() => { setActiveTab("comments"); setIsSidebarOpen(false); }} />
+              <NavItem active={activeTab === "tmdb"} icon={<Film size={14} />} label="TMDB Auto Fill" onClick={() => { setActiveTab("tmdb"); setIsSidebarOpen(false); }} />
               <NavItem active={activeTab === "ads"} icon={<Megaphone size={14} />} label="Ads Management" onClick={() => { setActiveTab("ads"); setIsSidebarOpen(false); }} />
             </nav>
 
@@ -747,7 +749,7 @@ export function AdminContent() {
               </div>
             </div>
             
-            {activeTab !== "dashboard" && activeTab !== "categories" && activeTab !== "settings" && activeTab !== "ads" && activeTab !== "notices" && activeTab !== "comments" && (
+            {activeTab !== "dashboard" && activeTab !== "categories" && activeTab !== "settings" && activeTab !== "ads" && activeTab !== "notices" && activeTab !== "comments" && activeTab !== "tmdb" && (
               <div className="flex items-center gap-2">
                 <Button 
                   onClick={() => {
@@ -1137,6 +1139,8 @@ export function AdminContent() {
           {activeTab === "notices" && <NoticeManager />}
 
           {activeTab === "comments" && <AdminComments />}
+
+          {activeTab === "tmdb" && <TmdbAutoFill />}
 
           {activeTab === "ads" && (
             <div className="space-y-6">
