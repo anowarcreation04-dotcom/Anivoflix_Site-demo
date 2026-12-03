@@ -1,5 +1,7 @@
 import { DescriptionBox } from "./DescriptionBox";
 import { CommentsSection } from "./CommentsSection";
+import { CastTab } from "./CastTab";
+import { fetchCast, matchTmdb, type CastMember } from "@/lib/tmdb";
 import { fetchPlayerSandbox } from "@/lib/notices";
 import { useParams, useRouter, useLoaderData } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -187,6 +189,7 @@ export function MoviePage() {
   // When true, the episode buttons are hidden and the comment section is shown.
   const [showComments, setShowComments] = useState(false);
   useEffect(() => { setShowComments(false); }, [actionOverride]);
+  const [showCast, setShowCast] = useState(false);
   const [serverChoice, setServerChoice] = useState<"main" | null>(initialViewState.serverChoice);
   const [directLinks, setDirectLinks] = useState<{ player: string | null; download: string | null }>({
     player: DEFAULT_DIRECT_LINK_PLAYER,
@@ -271,6 +274,26 @@ export function MoviePage() {
     staleTime: 60_000,
     refetchOnWindowFocus: false,
   });
+
+  // Cast of this drama. Uses the cast saved on the post (admin > TMDB Auto Fill)
+  // and otherwise looks it up on TMDB by title + year. No match = no Cast tab.
+  const { data: cast } = useQuery<CastMember[]>({
+    queryKey: ["movie-cast", id, movie?.title, movie?.year],
+    enabled: Boolean(movie?.title),
+    queryFn: async () => {
+      if (movie?.cast && movie.cast.length) return movie.cast;
+      try {
+        if (movie?.tmdb_id && movie?.tmdb_type) return await fetchCast(movie.tmdb_type, movie.tmdb_id);
+        const match = await matchTmdb(movie.title, movie.year ?? null, movie.type);
+        return match ? await fetchCast(match.mediaType, match.id) : [];
+      } catch {
+        return [];
+      }
+    },
+    staleTime: 3_600_000,
+    refetchOnWindowFocus: false,
+  });
+  const hasCast = Boolean(cast && cast.length);
 
 
   const relatedType = movie?.type || "Movie";
@@ -652,17 +675,17 @@ export function MoviePage() {
         <div className="flex gap-6 border-b border-white/10">
           <button
             type="button"
-            onClick={() => setShowComments(false)}
+            onClick={() => { setShowComments(false); setShowCast(false); }}
             className={cn(
               "pt-3 pb-2.5 text-sm font-semibold border-b-2 transition",
-              !showComments ? "text-red-400 border-red-500" : "text-white/45 border-transparent hover:text-white/70"
+              !showComments && !showCast ? "text-red-400 border-red-500" : "text-white/45 border-transparent hover:text-white/70"
             )}
           >
             Video
           </button>
           <button
             type="button"
-            onClick={() => setShowComments(true)}
+            onClick={() => { setShowComments(true); setShowCast(false); }}
             className={cn(
               "pt-3 pb-2.5 text-sm font-semibold border-b-2 transition",
               showComments ? "text-red-400 border-red-500" : "text-white/45 border-transparent hover:text-white/70"
@@ -670,9 +693,23 @@ export function MoviePage() {
           >
             Comments{commentCount != null && <span className="ml-1.5 text-red-400">{commentCount}</span>}
           </button>
+          {hasCast && (
+            <button
+              type="button"
+              onClick={() => { setShowCast(true); setShowComments(false); }}
+              className={cn(
+                "pt-3 pb-2.5 text-sm font-semibold border-b-2 transition",
+                showCast ? "text-red-400 border-red-500" : "text-white/45 border-transparent hover:text-white/70"
+              )}
+            >
+              Cast
+            </button>
+          )}
         </div>
 
-        {showComments ? (
+        {showCast && hasCast ? (
+          <CastTab currentMovieId={id} cast={cast!} />
+        ) : showComments ? (
           <div className="mt-4">
             <CommentsSection movieId={id} onClose={() => setShowComments(false)} />
           </div>
@@ -829,7 +866,7 @@ export function MoviePage() {
       </div>
 
       {/* Floating download button */}
-      {fabMode && !showComments && (() => {
+      {fabMode && !showComments && !showCast && (() => {
         const showsPlayIcon = fabMode === "toggle" && episodeAction === "download";
         const expanded = fabLabelOn && !showsPlayIcon;
         return (
