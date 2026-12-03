@@ -159,23 +159,19 @@ export function MoviePage() {
 
   const [playing, setPlaying] = useState(false);
 
-  // Floating download button: "Download Now" is shown for 2 seconds when the
-  // page opens, then the button shrinks back to just the icon. The label comes
-  // back for 2 seconds every 5 minutes.
+  // Floating download button: "Download Now" is shown for the first 1 minute
+  // after the page opens, then only the icon for the next 1 minute, and this
+  // repeats (1 min label / 1 min icon).
+  const FAB_PHASE_MS = 60_000;
   const [fabLabelOn, setFabLabelOn] = useState(true);
   useEffect(() => {
-    let hideTimer: ReturnType<typeof setTimeout> | undefined;
-    const flash = () => {
-      setFabLabelOn(true);
-      if (hideTimer) clearTimeout(hideTimer);
-      hideTimer = setTimeout(() => setFabLabelOn(false), 2000);
-    };
-    flash();
-    const interval = setInterval(flash, 5 * 60 * 1000);
-    return () => {
-      clearInterval(interval);
-      if (hideTimer) clearTimeout(hideTimer);
-    };
+    let labelOn = true;
+    setFabLabelOn(true);
+    const interval = setInterval(() => {
+      labelOn = !labelOn;
+      setFabLabelOn(labelOn);
+    }, FAB_PHASE_MS);
+    return () => clearInterval(interval);
   }, []);
   // The visitor's own Play/Download choice. When it is null the page picks one
   // itself (Play when there is something to play, otherwise Download).
@@ -559,7 +555,12 @@ export function MoviePage() {
 
   const bg = movie.backdrop_url ?? movie.poster_url ?? "";
   const seasonCount = seasons.length;
-  const chipBase = "inline-flex items-center gap-1 rounded-full border border-red-500/30 bg-red-950/50 px-2.5 py-0.5 text-[11px] font-medium text-red-50/90";
+  const chipBase = "inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-[12px] font-medium text-white/80";
+  const langChip = "inline-flex items-center gap-1.5 rounded-full border border-violet-500/40 bg-violet-950/60 px-3 py-1 text-[12px] font-medium text-violet-200";
+  const seasonText = String((movie as any).season || "");
+  const ongoingMatch = seasonText.match(/^(.*?)[\s\-\u2013_]*ongoing$/i);
+  const isOngoing = /ongoing/i.test(seasonText);
+  const ongoingLabel = ongoingMatch ? (ongoingMatch[1] ? `${ongoingMatch[1].trim()} · Ongoing` : "Ongoing") : "";
 
   // Play page = red theme, Download page = green theme (episode list + floating button).
   const isDl = episodeAction === "download";
@@ -574,16 +575,16 @@ export function MoviePage() {
     "inline-flex items-center rounded-lg border border-white/15 bg-[#14141b] px-3 py-1.5 text-[12px] font-bold text-white";
   const pillActive = isDl
     ? "border-transparent bg-gradient-to-r from-emerald-500 to-emerald-400 text-white shadow-[0_6px_16px_-6px_rgba(16,185,129,0.8)]"
-    : "border-transparent bg-gradient-to-r from-red-500 to-red-600 text-white shadow-[0_6px_16px_-6px_rgba(239,68,68,0.8)]";
+    : "border-transparent bg-gradient-to-r from-red-700 to-red-800 text-white shadow-[0_6px_16px_-6px_rgba(153,27,27,0.8)]";
   const pillIdle = isDl
     ? "border-emerald-500/25 bg-emerald-950/50 text-emerald-100 hover:bg-emerald-900/50"
-    : "border-red-500/25 bg-red-950/50 text-red-50 hover:bg-red-900/50";
+    : "border-red-800/40 bg-red-950/60 text-red-50 hover:bg-red-900/60";
   const epActive = isDl
     ? "border-transparent bg-gradient-to-br from-emerald-500 to-emerald-400 text-white shadow-[0_6px_18px_-6px_rgba(16,185,129,0.85)]"
-    : "border-transparent bg-gradient-to-br from-red-500 to-red-600 text-white shadow-[0_6px_18px_-6px_rgba(239,68,68,0.85)]";
+    : "border-transparent bg-red-700 text-white after:content-[''] after:absolute after:bottom-1 after:left-1/2 after:-translate-x-1/2 after:h-[3px] after:w-3.5 after:rounded-full after:bg-white/85";
   const epIdle = isDl
     ? "border-emerald-500/25 bg-emerald-950/50 text-emerald-300 hover:bg-emerald-900/50 hover:border-emerald-400/50"
-    : "border-red-500/20 bg-red-950/50 text-white hover:bg-red-900/50 hover:border-red-400/40";
+    : "border-red-900/60 bg-[#1a1015] text-red-50/90 hover:bg-red-950/70 hover:border-red-700/60";
 
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-white pb-4">
@@ -623,8 +624,16 @@ export function MoviePage() {
                 aria-label="Play"
                 className="absolute inset-0 flex items-center justify-center"
               >
-                <span className="w-16 h-16 rounded-full bg-gradient-to-br from-red-500 to-red-600 text-white flex items-center justify-center shadow-[0_8px_30px_-6px_rgba(239,68,68,0.75)] ring-2 ring-white/25 active:scale-95 transition">
-                  <Play className="w-7 h-7 fill-current" />
+                <span aria-hidden="true" className="pointer-events-none absolute w-16 h-16 rounded-full border-2 border-red-700 animate-ping" />
+                <span className="relative w-16 h-16 rounded-full bg-white/15 border-[1.5px] border-white/85 flex items-center justify-center active:scale-95 transition">
+                  <span className="w-11 h-11 rounded-full bg-red-700 text-white flex items-center justify-center">
+                    <Play className="w-5 h-5 fill-current ml-0.5" />
+                  </span>
+                </span>
+                <span className="pointer-events-none absolute bottom-2.5 left-3 rounded-md bg-black/60 px-2 py-1 text-[11px] font-medium text-white">
+                  {isEpisodeContent && !isMovieQuality
+                    ? `Play · Episode ${(episodeList[selectedEpisode] as any)?.episode_number ?? selectedEpisode + 1}`
+                    : "Play"}
                 </span>
               </button>
             )}
@@ -690,15 +699,20 @@ export function MoviePage() {
                     {movie.languages && movie.languages.map((lang: string) => (
                       <span
                         key={lang}
-                        className="inline-flex items-center gap-1 rounded-full border border-red-500/30 bg-red-950/50 px-2.5 py-0.5 text-[11px] font-medium text-red-50/90"
+                        className={langChip}
                       >
-                        <Volume2 className="w-3 h-3" /> {lang}
+                        <Volume2 className="w-3.5 h-3.5" /> {lang}
                       </span>
                     ))}
                     {movie.duration_minutes && (
                       <span className={chipBase}><Clock className="w-3 h-3" /> {formatRuntime(movie.duration_minutes)}</span>
                     )}
-                    {(movie as any).season ? (
+                    {ongoingLabel ? (
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/50 bg-emerald-950/60 px-3 py-1 text-[12px] font-medium text-emerald-300">
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                        {ongoingLabel}
+                      </span>
+                    ) : (movie as any).season ? (
                       <span className={chipBase}><Layers className="w-3 h-3" /> {(movie as any).season}</span>
                     ) : seasonCount > 0 ? (
                       <span className={chipBase}><Layers className="w-3 h-3" /> {seasonCount} Season(s)</span>
@@ -776,7 +790,7 @@ export function MoviePage() {
                           onPointerDown={(event) => event.stopPropagation()}
                           onClick={(event) => { event.stopPropagation(); handleEpisodeClick(idx); }}
                           className={cn(
-                            "h-11 rounded-xl border text-[15px] font-bold transition-all duration-200 active:scale-95",
+                            "relative h-11 rounded-2xl border text-[15px] font-bold transition-all duration-200 active:scale-95",
                             isDl && "flex flex-col items-center justify-center gap-0.5 leading-none",
                             active ? epActive : epIdle
                           )}
@@ -784,6 +798,9 @@ export function MoviePage() {
                         >
                           {isDl && <Download className="h-3.5 w-3.5" />}
                           <span>{label}</span>
+                          {isOngoing && !isMovieQuality && displayEpisodeList.length > 1 && idx === displayEpisodeList.length - 1 && (
+                            <span className="absolute -top-1.5 -right-1 rounded-full bg-green-500 px-1.5 py-px text-[9px] font-bold leading-none text-green-950">NEW</span>
+                          )}
                         </button>
                       );
                     })}
@@ -821,7 +838,7 @@ export function MoviePage() {
               className={cn(
                 "relative h-[52px] rounded-2xl overflow-hidden flex items-center justify-center ring-1 ring-white/25 active:scale-95 transition-[width,transform] duration-500 ease-out",
                 showsPlayIcon
-                  ? "bg-gradient-to-br from-red-500 to-red-600 text-white shadow-[0_10px_30px_-8px_rgba(239,68,68,0.75)]"
+                  ? "bg-red-700 text-white shadow-[0_10px_30px_-8px_rgba(153,27,27,0.75)]"
                   : "bg-gradient-to-br from-emerald-500 to-emerald-400 text-[#04130d] shadow-[0_10px_30px_-8px_rgba(16,185,129,0.75)]",
                 expanded ? "w-[160px]" : "w-[52px]"
               )}
