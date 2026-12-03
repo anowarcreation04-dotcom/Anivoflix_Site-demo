@@ -624,9 +624,8 @@ export function MoviePage() {
                 aria-label="Play"
                 className="absolute inset-0 flex items-center justify-center"
               >
-                <span aria-hidden="true" className="pointer-events-none absolute w-16 h-16 rounded-full border-2 border-red-700 animate-ping" />
-                <span className="relative w-16 h-16 rounded-full bg-white/15 border-[1.5px] border-white/85 flex items-center justify-center active:scale-95 transition">
-                  <span className="w-11 h-11 rounded-full bg-red-700 text-white flex items-center justify-center">
+                <span className="relative w-16 h-16 rounded-full bg-white/10 border-[1.5px] border-white/60 flex items-center justify-center active:scale-95 transition">
+                  <span className="w-11 h-11 rounded-full bg-red-700/75 text-white/90 flex items-center justify-center">
                     <Play className="w-5 h-5 fill-current ml-0.5" />
                   </span>
                 </span>
@@ -827,7 +826,13 @@ export function MoviePage() {
         const showsPlayIcon = fabMode === "toggle" && episodeAction === "download";
         const expanded = fabLabelOn && !showsPlayIcon;
         return (
-          <div className="fixed right-4 bottom-[84px] md:bottom-6 z-30">
+          <div
+            className="fixed bottom-[84px] md:bottom-6 z-30 transition-[left,transform] duration-500 ease-out"
+            style={{
+              left: expanded ? "50%" : "calc(100% - 16px)",
+              transform: expanded ? "translateX(-50%)" : "translateX(-100%)",
+            }}
+          >
             {expanded && (
               <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-2xl bg-emerald-400/40 animate-ping" />
             )}
