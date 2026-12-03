@@ -6,6 +6,7 @@ import { z } from "zod";
 import { Header } from "@/components/Header";
 import { MovieCard } from "@/components/MovieCard";
 import { fetchSearchMovies, fetchMovies } from "@/lib/movies";
+import { searchMovieBox } from "@/lib/movieboxApi";
 import type { Movie } from "@/lib/movies";
 
 export const Route = createFileRoute("/search")({
@@ -36,13 +37,7 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
   );
 }
 
-/**
- * Shown when the search box is empty:
- * 1) Trending searches (tap a name to search it)
- * 2) Trending now (poster row of trending posts)
- */
 function TrendingBlock({ onPick }: { onPick: (title: string) => void }) {
-  // Same query key as the home page, so it is usually already cached.
   const { data: trending = [], isLoading } = useQuery({
     queryKey: ["home", "trending"],
     queryFn: () => fetchMovies({ onlyPublished: true, trendingOnly: true, limitCount: 12 }),
@@ -134,27 +129,31 @@ function TrendingBlock({ onPick }: { onPick: (title: string) => void }) {
   );
 }
 
+async function combinedSearch(q: string) {
+  if (!q.trim()) return [];
+  const [localResults, apiResults] = await Promise.all([
+    fetchSearchMovies(q).catch(() => []),
+    searchMovieBox(q).catch(() => []),
+  ]);
+  return [...localResults, ...apiResults];
+}
+
 function SearchPage() {
   const { q } = Route.useSearch();
   const navigate = useNavigate();
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [text, setText] = useState(q);
-  // `term` is the search that has actually been run (shows poster results).
   const [term, setTerm] = useState(q.trim());
-  // While typing, only the name suggestions are shown. After a suggestion is
-  // tapped (or Enter is pressed) the search runs and results are shown.
   const [typing, setTyping] = useState(false);
   const [liveTerm, setLiveTerm] = useState("");
 
-  // Sync state when the URL's q changes (e.g. searching from the desktop header)
   useEffect(() => {
     setText(q);
     setTerm(q.trim());
     setTyping(false);
   }, [q]);
 
-  // Debounce what is typed so suggestions update live without hammering the DB.
   useEffect(() => {
     const t = window.setTimeout(() => setLiveTerm(text.trim()), 200);
     return () => window.clearTimeout(t);
@@ -162,17 +161,16 @@ function SearchPage() {
 
   const { data: suggestionMovies = [], isFetching: suggesting } = useQuery({
     queryKey: ["movies", "search", liveTerm],
-    queryFn: () => fetchSearchMovies(liveTerm),
+    queryFn: () => combinedSearch(liveTerm),
     enabled: typing && !!liveTerm,
   });
 
   const { data: movies = [], isFetching } = useQuery({
     queryKey: ["movies", "search", term],
-    queryFn: () => fetchSearchMovies(term),
+    queryFn: () => combinedSearch(term),
     enabled: !!term && !typing,
   });
 
-  // Unique titles, best (starts-with) matches first, capped.
   const suggestions = (() => {
     const low = liveTerm.toLowerCase();
     const seen = new Set<string>();
@@ -203,12 +201,10 @@ function SearchPage() {
 
   return (
     <div className="min-h-screen pb-28">
-      {/* Desktop keeps the normal site header */}
       <div className="hidden md:block">
         <Header />
       </div>
 
-      {/* Full-width search bar (replaces the logo on mobile) */}
       <div className="sticky top-0 z-40 bg-background/95 backdrop-blur border-b border-white/10 md:static md:border-0 md:bg-transparent">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex items-center gap-2">
           <button
@@ -265,7 +261,6 @@ function SearchPage() {
       </div>
 
       {typing ? (
-        /* Typing: name suggestions only. Tapping one runs that search. */
         <div className={"max-w-7xl mx-auto" + (text.trim() ? " sm:px-6" : "")}>
           {!text.trim() ? (
             <TrendingBlock onPick={runSearch} />
